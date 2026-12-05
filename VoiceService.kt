@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -23,7 +24,12 @@ import java.net.URL
 import java.util.Locale
 
 class VoiceService : Service() {
-    companion object { var log: ((String) -> Unit)? = null }
+    companion object {
+        var log: ((String) -> Unit)? = null
+        var running = false
+    }
+    private var alive = true
+    private var fails = 0
 
     private val main = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = null
@@ -45,6 +51,8 @@ class VoiceService : Service() {
     override fun onBind(i: Intent?): IBinder? = null
 
     override fun onStartCommand(i: Intent?, f: Int, id: Int): Int {
+        alive = true
+        running = true
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel("jv", "JARVIS", NotificationManager.IMPORTANCE_LOW))
         val n = Notification.Builder(this, "jv")
@@ -56,7 +64,7 @@ class VoiceService : Service() {
         if (tts == null) {
             tts = TextToSpeech(this) { st ->
                 if (st == TextToSpeech.SUCCESS) {
-                    tts?.language = Locale("hi", "IN")
+                    val lr = tts?.setLanguage(Locale("hi", "IN"))
                     tts?.setSpeechRate(1.05f)
                     tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(u: String?) {}
@@ -64,22 +72,38 @@ class VoiceService : Service() {
                         override fun onError(u: String?) { speaking = false; main.post { listen() } }
                     })
                     ttsReady = true
-                    speak("हाय बेबी, मैं सुन रही हूँ। बोलो।")
+                    if (lr == TextToSpeech.LANG_MISSING_DATA || lr == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        log?.invoke("Hindi awaz ka data nahi hai. Phone Settings, Text-to-speech, Google, Hindi download karo. Tab tak mai sirf likh ke jawab dungi.")
+                        main.post { listen() }
+                    } else speak("हाय बेबी, मैं सुन रही हूँ। बोलो।")
+                } else {
+                    log?.invoke("Awaz engine chalu nahi hui (Text-to-speech check karo).")
+                    main.post { listen() }
                 }
             }
         }
         return START_STICKY
     }
 
+    private fun beep(mute: Boolean) {
+        try {
+            val am = getSystemService(AUDIO_SERVICE) as AudioManager
+            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (mute) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE, 0)
+        } catch (e: Exception) { }
+    }
+
     private fun speak(t: String) {
-        if (!ttsReady) return
+        if (!alive) return
+        beep(false)
+        if (!ttsReady) { main.post { listen() }; return }
         speaking = true
         sr?.cancel()
-        tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "u")
+        val r = tts?.speak(t, TextToSpeech.QUEUE_FLUSH, null, "u")
+        if (r == TextToSpeech.ERROR) { speaking = false; main.post { listen() } }
     }
 
     private fun listen() {
-        if (speaking) return
+        if (!alive || speaking) return
         sr?.destroy()
         val r = SpeechRecognizer.createSpeechRecognizer(this)
         r.setRecognitionListener(object : RecognitionListener {
@@ -90,9 +114,18 @@ class VoiceService : Service() {
             override fun onEndOfSpeech() {}
             override fun onPartialResults(p: Bundle?) {}
             override fun onEvent(t: Int, p: Bundle?) {}
-            override fun onError(e: Int) { main.postDelayed({ listen() }, 700) }
+            override fun onError(e: Int) {
+                if (!alive) return
+                if (e == 6 || e == 7) { main.postDelayed({ listen() }, 300); return }
+                fails++
+                if (e == 9) { log?.invoke("Mic ki ijazat nahi hai. Settings, Apps, JARVIS, Permissions mein Microphone allow karo."); stopSelf(); return }
+                log?.invoke("Sunne mein masla (code " + e + ")")
+                if (fails > 12) { log?.invoke("Bohat errors aaye, mai band ho rahi hoon."); stopSelf(); return }
+                main.postDelayed({ listen() }, minOf(700L * fails, 5000L))
+            }
             override fun onResults(res: Bundle?) {
                 val t = res?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                fails = 0
                 if (t.isNullOrBlank()) main.postDelayed({ listen() }, 300) else handle(t.trim())
             }
         })
@@ -101,6 +134,7 @@ class VoiceService : Service() {
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        beep(true)
         r.startListening(i)
     }
 
@@ -155,6 +189,10 @@ class VoiceService : Service() {
     }
 
     override fun onDestroy() {
+        alive = false
+        running = false
+        main.removeCallbacksAndMessages(null)
+        beep(false)
         sr?.destroy()
         tts?.shutdown()
         super.onDestroy()
