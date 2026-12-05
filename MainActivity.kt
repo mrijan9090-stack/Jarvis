@@ -8,6 +8,10 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.content.res.ColorStateList
+import android.widget.ProgressBar
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -133,7 +137,7 @@ class MainActivity : Activity() {
         logView = label("", 14f, Color.WHITE)
         logView.setPadding(0, dp(16), 0, 0)
         root.addView(logView)
-        setContentView(sv)
+        showSplash(sv)
 
         // Key pehle se saved hai to box aur buttons chhupa do
         val saved = prefs.getString("key", "") ?: ""
@@ -178,6 +182,111 @@ class MainActivity : Activity() {
 
         // App khulte hi key saved ho aur mic ki ijazat ho to khud shuru
         if (hasKey && hasMic() && !VoiceService.running) go()
+    }
+
+    private fun showSplash(next: View) {
+        val cyan = Color.parseColor("#22d3ee")
+        val dim = Color.parseColor("#7f93b8")
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.gravity = Gravity.CENTER_HORIZONTAL
+        box.setPadding(dp(24), dp(60), dp(24), dp(40))
+        box.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor("#02060f"), Color.parseColor("#06183a")))
+
+        val top = label("INITIALIZING J.A.R.V.I.S.", 13f, dim)
+        top.letterSpacing = 0.2f
+        top.gravity = Gravity.CENTER
+        box.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        val orb = FrameLayout(this)
+        val olp = LinearLayout.LayoutParams(dp(170), dp(170))
+        olp.topMargin = dp(48)
+        olp.bottomMargin = dp(36)
+        orb.layoutParams = olp
+        val og = GradientDrawable()
+        og.shape = GradientDrawable.OVAL
+        og.setColor(Color.parseColor("#06214a"))
+        og.setStroke(dp(3), cyan)
+        orb.background = og
+        val gem = label("◆", 60f, cyan)
+        gem.gravity = Gravity.CENTER
+        orb.addView(gem, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        box.addView(orb)
+
+        val title = label("J.A.R.V.I.S.", 34f, Color.WHITE)
+        title.letterSpacing = 0.15f
+        title.gravity = Gravity.CENTER
+        box.addView(title, LinearLayout.LayoutParams(MATCH, WRAP))
+        val sub = label("JUST A RATHER VERY INTELLIGENT SYSTEM", 11f, dim)
+        sub.letterSpacing = 0.1f
+        sub.gravity = Gravity.CENTER
+        box.addView(sub, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        val boot = label("SYSTEM BOOTING...", 14f, cyan)
+        boot.gravity = Gravity.CENTER
+        val blp = LinearLayout.LayoutParams(MATCH, WRAP)
+        blp.topMargin = dp(48)
+        box.addView(boot, blp)
+
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        bar.max = 100
+        bar.progressTintList = ColorStateList.valueOf(cyan)
+        bar.progressBackgroundTintList = ColorStateList.valueOf(Color.parseColor("#10264a"))
+        val barLp = LinearLayout.LayoutParams(MATCH, dp(10))
+        barLp.topMargin = dp(12)
+        box.addView(bar, barLp)
+        val pct = label("0%", 13f, cyan)
+        pct.gravity = Gravity.END
+        box.addView(pct, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        val names = listOf("CORE", "MEMORY", "NETWORK", "AI MODULES", "SECURITY")
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        val states = ArrayList<TextView>()
+        for (n in names) {
+            val col = LinearLayout(this)
+            col.orientation = LinearLayout.VERTICAL
+            col.gravity = Gravity.CENTER_HORIZONTAL
+            val a = label(n, 9f, Color.WHITE)
+            a.gravity = Gravity.CENTER
+            val st = label("LOADING", 9f, dim)
+            st.gravity = Gravity.CENTER
+            col.addView(a)
+            col.addView(st)
+            states.add(st)
+            row.addView(col, LinearLayout.LayoutParams(0, WRAP, 1f))
+        }
+        val rlp = LinearLayout.LayoutParams(MATCH, WRAP)
+        rlp.topMargin = dp(36)
+        box.addView(row, rlp)
+
+        val prep = label("PREPARING YOUR AI EXPERIENCE", 12f, cyan)
+        prep.gravity = Gravity.CENTER
+        val plp = LinearLayout.LayoutParams(MATCH, WRAP)
+        plp.topMargin = dp(40)
+        box.addView(prep, plp)
+
+        setContentView(box)
+
+        val handler = Handler(Looper.getMainLooper())
+        var p = 0
+        val tick = object : Runnable {
+            override fun run() {
+                p += 2
+                bar.progress = p
+                pct.text = "$p%"
+                for (i in states.indices) {
+                    if (p >= (i + 1) * 20) {
+                        states[i].text = "ONLINE ✓"
+                        states[i].setTextColor(cyan)
+                    }
+                }
+                if (p < 100) handler.postDelayed(this, 45)
+                else handler.postDelayed({ if (!isFinishing) setContentView(next) }, 300)
+            }
+        }
+        handler.post(tick)
     }
 
     override fun onResume() {
