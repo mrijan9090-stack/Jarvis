@@ -30,7 +30,9 @@ jobs:
           p = 'app/src/main/AndroidManifest.xml'
           s = open(p, encoding='utf-8').read()
           perms = ['INTERNET', 'ACCESS_NETWORK_STATE', 'RECORD_AUDIO', 'FOREGROUND_SERVICE',
-                   'FOREGROUND_SERVICE_MICROPHONE', 'WAKE_LOCK', 'POST_NOTIFICATIONS', 'VIBRATE']
+                   'FOREGROUND_SERVICE_MICROPHONE', 'REQUEST_IGNORE_BATTERY_OPTIMIZATIONS', 'WAKE_LOCK', 'POST_NOTIFICATIONS', 'VIBRATE',
+                   'READ_CONTACTS', 'CALL_PHONE', 'READ_PHONE_STATE', 'READ_CALL_LOG',
+                   'ANSWER_PHONE_CALLS', 'READ_CALENDAR']
           add = ''
           for x in perms:
               if 'android.permission.' + x + '"' not in s:
@@ -42,7 +44,6 @@ jobs:
               <intent><action android:name="android.speech.RecognitionService"/></intent>
               <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
               <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>
-              <package android:name="com.whatsapp"/>
               <package android:name="com.instagram.android"/>
               <package android:name="com.facebook.katana"/>
               <package android:name="com.google.android.youtube"/>
@@ -53,6 +54,9 @@ jobs:
               </queries>
           '''
               s = s.replace('<application', q + '    <application', 1)
+          m2 = re.search(r'<service\b[^>]*VoiceService[^>]*>', s)
+          if m2 and 'foregroundServiceType' not in m2.group(0):
+              s = s[:m2.start()] + m2.group(0).replace('<service', '<service android:foregroundServiceType="microphone"', 1) + s[m2.end():]
           if 'NotifService' not in s:
               comp = '''    <service android:name="com.jarvis.app.NotifService" android:exported="true" android:label="JARVIS Inbox" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
                 <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
@@ -64,31 +68,6 @@ jobs:
               s = s.replace('<application', '<application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"', 1)
           open(p, 'w', encoding='utf-8').write(s)
           print(s)
-          PY
-      - name: Link voice to selected model
-        run: |
-          python3 - <<'PY'
-          import re
-          p = 'app/src/main/java/com/jarvis/app/VoiceService.kt'
-          lines = open(p, encoding='utf-8').read().split('\n')
-          out = []
-          n = 0
-          for ln in lines:
-              new = ln
-              if 'const' not in ln:
-                  m = re.search(r'("model"\s*,\s*)"([^"]+)"', ln)
-                  if m and 'whisper' not in m.group(2).lower():
-                      new = ln[:m.start()] + m.group(1) + 'JvCfg.model' + ln[m.end():]
-                  else:
-                      m = re.search(r'(val\s+\w*(?:MODEL|Model|model)\w*\s*(?::\s*String\s*)?=\s*)"([^"]+)"', ln)
-                      if m and 'whisper' not in m.group(2).lower():
-                          new = ln[:m.start()] + m.group(1) + 'JvCfg.model' + ln[m.end():]
-              if new != ln:
-                  n += 1
-                  print('PATCHED:', ln.strip(), '=>', new.strip())
-              out.append(new)
-          open(p, 'w', encoding='utf-8').write('\n'.join(out))
-          print('model lines patched:', n)
           PY
       - run: |
           if [ -f debug.keystore ]; then
