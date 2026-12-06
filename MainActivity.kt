@@ -3,6 +3,19 @@ package com.jarvis.app
 import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.provider.Settings
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
@@ -32,6 +45,71 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Calendar
+
+object JvCfg {
+    @Volatile var model: String = "openai/gpt-oss-120b"
+}
+
+object JvStore {
+    fun load(c: Context, name: String): JSONArray {
+        val s = c.getSharedPreferences("jv", Context.MODE_PRIVATE).getString(name, "[]") ?: "[]"
+        return try { JSONArray(s) } catch (e: Exception) { JSONArray() }
+    }
+
+    fun save(c: Context, name: String, a: JSONArray) {
+        c.getSharedPreferences("jv", Context.MODE_PRIVATE).edit().putString(name, a.toString()).apply()
+    }
+}
+
+class NotifService : NotificationListenerService() {
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        try {
+            val apps = mapOf(
+                "com.whatsapp" to "WhatsApp",
+                "com.whatsapp.w4b" to "WhatsApp Business",
+                "com.instagram.android" to "Instagram",
+                "com.facebook.katana" to "Facebook",
+                "com.facebook.orca" to "Messenger",
+                "org.telegram.messenger" to "Telegram",
+                "com.twitter.android" to "X",
+                "com.zhiliaoapp.musically" to "TikTok",
+                "com.snapchat.android" to "Snapchat"
+            )
+            val name = apps[sbn.packageName] ?: return
+            val ex = sbn.notification.extras
+            val title = ex.getCharSequence("android.title")?.toString() ?: ""
+            val text = ex.getCharSequence("android.text")?.toString() ?: ""
+            if (title.isEmpty() && text.isEmpty()) return
+            val old = JvStore.load(this, "inbox")
+            val out = JSONArray()
+            out.put(JSONObject().put("app", name).put("title", title).put("text", text).put("t", System.currentTimeMillis()))
+            var i = 0
+            while (i < old.length() && out.length() < 30) {
+                out.put(old.get(i))
+                i++
+            }
+            JvStore.save(this, "inbox", out)
+        } catch (e: Exception) {
+        }
+    }
+}
+
+class ReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        val text = i.getStringExtra("text") ?: "Reminder"
+        val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(NotificationChannel("jv_rem", "Reminders", NotificationManager.IMPORTANCE_HIGH))
+        }
+        val n = Notification.Builder(c, "jv_rem")
+            .setContentTitle("JARVIS Reminder")
+            .setContentText(text)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setAutoCancel(true)
+            .build()
+        nm.notify((System.currentTimeMillis() % 100000L).toInt(), n)
+    }
+}
 
 class MainActivity : Activity() {
     private val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
@@ -270,7 +348,11 @@ class MainActivity : Activity() {
         val brief = card()
         brief.addView(label("TODAY'S BRIEFING", 13f, cyan))
         brief.addView(tileRow(tile("MEETINGS", "0", Color.WHITE), tile("EMAILS", "0", Color.WHITE)), lp(MATCH, WRAP, 10))
-        brief.addView(tileRow(tile("TASKS", "0", Color.WHITE), tile("REMINDERS", "0", Color.WHITE)), lp(MATCH, WRAP, 8))
+        val tt = tile("TASKS", pendingTasks().toString(), Color.WHITE)
+        val tr = tile("REMINDERS", upcomingReminders().toString(), Color.WHITE)
+        tt.setOnClickListener { show(5) }
+        tr.setOnClickListener { show(5) }
+        brief.addView(tileRow(tt, tr), lp(MATCH, WRAP, 8))
         brief.addView(label("Calendar aur Email abhi connect nahi hain", 11f, dim), lp(WRAP, WRAP, 8))
         root.addView(brief, lp(MATCH, WRAP, 16))
 
@@ -297,9 +379,15 @@ class MainActivity : Activity() {
         t1.setOnClickListener { toggleVoice() }
         t2.setOnClickListener { show(1) }
         t3.setOnClickListener { show(3) }
+        val t4 = tile("TASKS", "✅", Color.WHITE)
+        val t5 = tile("PROFILE", "☺", Color.WHITE)
+        t4.setOnClickListener { show(5) }
+        t5.setOnClickListener { show(4) }
         qa.addView(tileRow(t1, t2, t3), lp(MATCH, WRAP, 10))
+        qa.addView(tileRow(t4, t5), lp(MATCH, WRAP, 8))
         root.addView(qa, lp(MATCH, WRAP, 16))
         root.addView(socialCard(), lp(MATCH, WRAP, 16))
+        root.addView(inboxCard(), lp(MATCH, WRAP, 16))
 
         // Live log
         val lg = label(logText, 12f, Color.WHITE)
@@ -372,6 +460,176 @@ class MainActivity : Activity() {
         c.addView(send)
         c.addView(label("WhatsApp khulega, bhejne ke liye wahan Send dabana hoga.", 11f, dim), lp(WRAP, WRAP, 6))
         return c
+    }
+
+    private fun pendingTasks(): Int {
+        val a = JvStore.load(this, "tasks")
+        var n = 0
+        for (i in 0 until a.length()) {
+            if (!a.getJSONObject(i).optBoolean("done", false)) n++
+        }
+        return n
+    }
+
+    private fun upcomingReminders(): Int {
+        val a = JvStore.load(this, "reminders")
+        val now = System.currentTimeMillis()
+        var n = 0
+        for (i in 0 until a.length()) {
+            if (a.getJSONObject(i).optLong("at") > now) n++
+        }
+        return n
+    }
+
+    private fun addReminder(text: String, minutes: Int) {
+        val at = System.currentTimeMillis() + minutes * 60000L
+        val id = (at % 1000000000L).toInt()
+        val i = Intent(this, ReminderReceiver::class.java)
+        i.putExtra("text", text)
+        val pi = PendingIntent.getBroadcast(this, id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val am = getSystemService(ALARM_SERVICE) as AlarmManager
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        val arr = JvStore.load(this, "reminders")
+        arr.put(JSONObject().put("text", text).put("at", at))
+        JvStore.save(this, "reminders", arr)
+    }
+
+    private fun listenerEnabled(): Boolean {
+        val s = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: ""
+        return s.contains(packageName)
+    }
+
+    private fun inboxCard(): LinearLayout {
+        val c = card()
+        c.addView(label("SOCIAL INBOX", 13f, cyan))
+        if (!listenerEnabled()) {
+            c.addView(label("Notification access band hai. Access dene par WhatsApp, Instagram wagera ke naye messages yahan dikhenge (sirf aapke phone par).", 12f, dim), lp(WRAP, WRAP, 8))
+            val b = btn("Access do", Color.parseColor("#10337a"), Color.WHITE)
+            b.setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            c.addView(b)
+            return c
+        }
+        val arr = JvStore.load(this, "inbox")
+        if (arr.length() == 0) {
+            c.addView(label("Abhi koi naya message nahi", 13f, dim), lp(WRAP, WRAP, 8))
+            return c
+        }
+        val sb = StringBuilder()
+        for (i in 0 until minOf(arr.length(), 8)) {
+            val o = arr.getJSONObject(i)
+            val line = o.optString("app") + ": " + o.optString("title") + " - " + o.optString("text")
+            sb.append(line).append("\n")
+            c.addView(label(line, 12f, Color.WHITE), lp(WRAP, WRAP, 6))
+        }
+        val sum = btn("AI se khulasa karao", cyan, dark)
+        sum.setOnClickListener {
+            if (!hasKey()) {
+                Toast.makeText(this, "Pehle Groq API key daalo", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            show(1)
+            addBubble("me", "Mere recent notifications ka khulasa do aur batao kis ka jawab zaroori hai:\n" + sb.toString())
+            askGroq()
+        }
+        c.addView(sum)
+        val clear = label("Saaf karo", 12f, dim)
+        clear.setPadding(0, dp(12), 0, 0)
+        clear.setOnClickListener {
+            JvStore.save(this, "inbox", JSONArray())
+            show(0)
+        }
+        c.addView(clear)
+        return c
+    }
+
+    private fun tasksScreen(): View {
+        val root = column()
+        val back = label("← Command", 14f, cyan)
+        back.setPadding(0, 0, 0, dp(8))
+        back.setOnClickListener { show(0) }
+        root.addView(back)
+        root.addView(label("Tasks aur Reminders", 26f, Color.WHITE))
+
+        val tc = card()
+        tc.addView(label("Naya task", 14f, Color.WHITE))
+        val te = EditText(this)
+        te.hint = "Task likho..."
+        te.setTextColor(Color.WHITE)
+        te.setHintTextColor(Color.GRAY)
+        te.setSingleLine(true)
+        tc.addView(te)
+        val tb = btn("Task jodo", cyan, dark)
+        tb.setOnClickListener {
+            val t = te.text.toString().trim()
+            if (t.isNotEmpty()) {
+                val arr = JvStore.load(this, "tasks")
+                arr.put(JSONObject().put("text", t).put("done", false))
+                JvStore.save(this, "tasks", arr)
+                show(5)
+            }
+        }
+        tc.addView(tb)
+        val tasks = JvStore.load(this, "tasks")
+        for (i in 0 until tasks.length()) {
+            val o = tasks.getJSONObject(i)
+            val done = o.optBoolean("done", false)
+            val r = label((if (done) "☑  " else "☐  ") + o.optString("text"), 15f, if (done) dim else Color.WHITE)
+            r.setPadding(0, dp(10), 0, dp(10))
+            r.setOnClickListener {
+                o.put("done", !done)
+                JvStore.save(this, "tasks", tasks)
+                show(5)
+            }
+            r.setOnLongClickListener {
+                tasks.remove(i)
+                JvStore.save(this, "tasks", tasks)
+                show(5)
+                true
+            }
+            tc.addView(r)
+        }
+        if (tasks.length() > 0) tc.addView(label("Dabao: ho gaya. Der tak dabao: hata do.", 11f, dim))
+        root.addView(tc, lp(MATCH, WRAP, 16))
+
+        val rc = card()
+        rc.addView(label("Reminder", 14f, Color.WHITE))
+        val re = EditText(this)
+        re.hint = "Kis cheez ka reminder?"
+        re.setTextColor(Color.WHITE)
+        re.setHintTextColor(Color.GRAY)
+        re.setSingleLine(true)
+        rc.addView(re)
+        val rm = EditText(this)
+        rm.hint = "Kitne minute baad?"
+        rm.inputType = InputType.TYPE_CLASS_NUMBER
+        rm.setTextColor(Color.WHITE)
+        rm.setHintTextColor(Color.GRAY)
+        rc.addView(rm)
+        val rb = btn("Reminder lagao", cyan, dark)
+        rb.setOnClickListener {
+            val t = re.text.toString().trim()
+            val m = rm.text.toString().trim().toIntOrNull() ?: 0
+            if (t.isEmpty() || m <= 0) {
+                Toast.makeText(this, "Text aur minute (1 ya zyada) likho", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            addReminder(t, m)
+            Toast.makeText(this, "Reminder laga diya", Toast.LENGTH_SHORT).show()
+            show(5)
+        }
+        rc.addView(rb)
+        val now = System.currentTimeMillis()
+        val rs = JvStore.load(this, "reminders")
+        val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+        for (i in 0 until rs.length()) {
+            val o = rs.getJSONObject(i)
+            if (o.optLong("at") > now) {
+                rc.addView(label("⏰  " + fmt.format(Date(o.optLong("at"))) + "  " + o.optString("text"), 14f, Color.WHITE), lp(WRAP, WRAP, 8))
+            }
+        }
+        rc.addView(label("Phone restart hone par reminders reset ho jate hain.", 11f, dim), lp(WRAP, WRAP, 10))
+        root.addView(rc, lp(MATCH, WRAP, 16))
+        return scrollOf(root)
     }
 
     private fun bubble(role: String, text: String): TextView {
@@ -513,6 +771,7 @@ class MainActivity : Activity() {
             r.setPadding(0, dp(12), 0, dp(12))
             r.setOnClickListener {
                 prefs.edit().putString("model", m).apply()
+                JvCfg.model = m
                 show(3)
             }
             pick.addView(r)
@@ -588,6 +847,7 @@ class MainActivity : Activity() {
             0 -> commandScreen()
             1 -> chatScreen()
             3 -> aiCoreScreen()
+            5 -> tasksScreen()
             else -> profileScreen()
         })
         for ((k, tv) in navItems.withIndex()) {
@@ -737,6 +997,7 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        JvCfg.model = model()
         VoiceService.log = { s ->
             runOnUiThread {
                 logText = (s + "\n\n" + logText).take(2000)
