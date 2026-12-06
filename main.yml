@@ -16,10 +16,17 @@ jobs:
           mv MainActivity.kt VoiceService.kt app/src/main/java/com/jarvis/app/
           mv AndroidManifest.xml app/src/main/
           mv app.build.gradle.kts app/build.gradle.kts
+      - name: App icon
+        run: |
+          if [ -f icon.png ]; then
+            mkdir -p app/src/main/res/mipmap-xxxhdpi app/src/main/res/mipmap-xhdpi
+            cp icon.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+            cp icon.png app/src/main/res/mipmap-xhdpi/ic_launcher.png
+          fi
       - name: Add permissions to manifest
         run: |
           python3 - <<'PY'
-          import re
+          import re, os
           p = 'app/src/main/AndroidManifest.xml'
           s = open(p, encoding='utf-8').read()
           perms = ['INTERNET', 'ACCESS_NETWORK_STATE', 'RECORD_AUDIO', 'FOREGROUND_SERVICE',
@@ -46,8 +53,42 @@ jobs:
               </queries>
           '''
               s = s.replace('<application', q + '    <application', 1)
+          if 'NotifService' not in s:
+              comp = '''    <service android:name="com.jarvis.app.NotifService" android:exported="true" android:label="JARVIS Inbox" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+                <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+              </service>
+              <receiver android:name="com.jarvis.app.ReminderReceiver" android:exported="false"/>
+          '''
+              s = s.replace('</application>', comp + '  </application>', 1)
+          if 'android:icon' not in s and os.path.exists('app/src/main/res/mipmap-xxxhdpi/ic_launcher.png'):
+              s = s.replace('<application', '<application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"', 1)
           open(p, 'w', encoding='utf-8').write(s)
           print(s)
+          PY
+      - name: Link voice to selected model
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'app/src/main/java/com/jarvis/app/VoiceService.kt'
+          lines = open(p, encoding='utf-8').read().split('\n')
+          out = []
+          n = 0
+          for ln in lines:
+              new = ln
+              if 'const' not in ln:
+                  m = re.search(r'("model"\s*,\s*)"([^"]+)"', ln)
+                  if m and 'whisper' not in m.group(2).lower():
+                      new = ln[:m.start()] + m.group(1) + 'JvCfg.model' + ln[m.end():]
+                  else:
+                      m = re.search(r'(val\s+\w*(?:MODEL|Model|model)\w*\s*(?::\s*String\s*)?=\s*)"([^"]+)"', ln)
+                      if m and 'whisper' not in m.group(2).lower():
+                          new = ln[:m.start()] + m.group(1) + 'JvCfg.model' + ln[m.end():]
+              if new != ln:
+                  n += 1
+                  print('PATCHED:', ln.strip(), '=>', new.strip())
+              out.append(new)
+          open(p, 'w', encoding='utf-8').write('\n'.join(out))
+          print('model lines patched:', n)
           PY
       - run: |
           if [ -f debug.keystore ]; then
