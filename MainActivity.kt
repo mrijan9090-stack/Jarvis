@@ -59,7 +59,7 @@ import java.util.Calendar
 
 object JvCfg {
     @Volatile var model: String = "openai/gpt-oss-120b"
-    const val STT = "whisper-large-v3-turbo"
+    const val STT = "whisper-large-v3"
 
     private fun sp(c: Context) = c.getSharedPreferences("jv", Context.MODE_PRIVATE)
 
@@ -218,9 +218,7 @@ class MainActivity : Activity() {
     private val chatLog = ArrayList<Pair<String, String>>()
     private val models = listOf(
         "openai/gpt-oss-120b",
-        "openai/gpt-oss-20b",
-        "llama-3.3-70b-versatile",
-        "llama-3.1-8b-instant"
+        "openai/gpt-oss-20b"
     )
 
     // ---------- helpers ----------
@@ -304,7 +302,11 @@ class MainActivity : Activity() {
 
     private fun hasKey(): Boolean = (prefs.getString("key", "") ?: "").length >= 20
 
-    private fun model(): String = prefs.getString("model", models[0]) ?: models[0]
+    private fun model(): String {
+        val m = prefs.getString("model", models[0]) ?: models[0]
+        // purane band ho chuke models (llama) khud naye par aa jate hain
+        return if (models.contains(m)) m else models[0]
+    }
 
     private fun hasMic(): Boolean =
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
