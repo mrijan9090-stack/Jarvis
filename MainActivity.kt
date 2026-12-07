@@ -76,6 +76,8 @@ object JvCfg {
         return "Tumhara naam " + name + " hai. " + base +
             " Kabhi ashleel ya explicit baat nahi. Roman Urdu/Hinglish mein chhote jawab do (1 se 3 jumle). " +
             "Kaam ki baat (info, tasks, reminders) sahi aur saaf batao. WhatsApp ka zikr ya use kabhi mat karo. " +
+            "Har jawab ki shuruaat ek bhaav-tag se karo: [प्यार] [खुश] [हँसी] [उदास] [रोना] [शरारती] [नाराज़] [सामान्य]. " +
+            "Baat ke mood ke hisaab se asli insaan ki tarah bhaav badlo: kabhi hanso, kabhi udas ya naraz ho jao, kabhi pyaar mein bhavuk ho jao. Tag ke alawa koi bracket mat lagao. " +
             (if (extra.isEmpty()) "" else "Extra hidayat: " + extra + ". ") + JvStore.memoryText(c)
     }
 
@@ -93,6 +95,8 @@ object JvCfg {
             " कभी अश्लील या explicit बात नहीं। जवाब हमेशा देवनागरी हिंदी में, एक आम लड़की की तरह बोलचाल की भाषा में, " +
             "1 से 3 छोटे वाक्यों में दो, क्योंकि जवाब बोला जाएगा। emoji, markdown, तारे या लिस्ट इस्तेमाल मत करो। " +
             "काम की बात सही और साफ़ बताओ। WhatsApp का ज़िक्र या इस्तेमाल कभी मत करो। " +
+            "हर जवाब की शुरुआत एक भाव-टैग से करो: [प्यार] [खुश] [हँसी] [उदास] [रोना] [शरारती] [नाराज़] [सामान्य]। " +
+            "बातचीत के मूड के हिसाब से असली इंसान की तरह भाव बदलो: कभी हँसो, कभी उदास या नाराज़ हो जाओ, कभी प्यार में भावुक हो जाओ। टैग के अलावा कोई ब्रैकेट मत लगाओ। " +
             (if (extra.isEmpty()) "" else "अतिरिक्त हिदायत: " + extra + "। ") + JvStore.memoryText(c)
     }
 }
@@ -1092,7 +1096,10 @@ class MainActivity : Activity() {
                 if (code in 200..299) {
                     val reply = JSONObject(txt).getJSONArray("choices").getJSONObject(0)
                         .getJSONObject("message").optString("content", "").trim()
-                    runOnUiThread { addBubble("ai", if (reply.isEmpty()) "(khali jawab)" else reply) }
+                    runOnUiThread {
+                        val pe = JvEmo.parse(reply)
+                        addBubble("ai", if (pe.second.isEmpty()) "(khali jawab)" else (JvEmo.emoji(pe.first) + " " + pe.second).trim())
+                    }
                 } else {
                     runOnUiThread { addBubble("ai", "Error " + code + ": " + txt.take(200)) }
                 }
@@ -1160,7 +1167,10 @@ class MainActivity : Activity() {
                 if (act != null) {
                     addBubble("ai", act)
                 } else {
-                    val started = JvActions.asyncHandle(this, t) { a, _ -> addBubble("ai", a) }
+                    val started = JvActions.asyncHandle(this, t) { a, _ ->
+                        val pe = JvEmo.parse(a)
+                        addBubble("ai", (JvEmo.emoji(pe.first) + " " + pe.second).trim())
+                    }
                     if (started) addBubble("ai", "इंटरनेट पर देख रही हूँ...") else askGroq()
                 }
             }
@@ -1673,7 +1683,7 @@ class MainActivity : Activity() {
                 res.text = "ढूँढ रही हूँ..."
                 src.text = ""
                 JvWeb.answer(this, t) { a, s ->
-                    res.text = a
+                    res.text = JvEmo.parse(a).second
                     src.text = s
                 }
             }
@@ -1695,7 +1705,7 @@ class MainActivity : Activity() {
             if (t.startsWith("http")) {
                 res.text = "पढ़ रही हूँ..."
                 src.text = ""
-                JvWeb.page(this, t) { res.text = it }
+                JvWeb.page(this, t) { res.text = JvEmo.parse(it).second }
             } else {
                 Toast.makeText(this, "Link https se shuru hona chahiye", Toast.LENGTH_SHORT).show()
             }
