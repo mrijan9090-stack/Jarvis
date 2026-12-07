@@ -101,15 +101,37 @@ object JvEmo {
     }
 
     // Gemini TTS ko style batane wali line
-    fun gemStyle(e: String): String = when (e) {
-        "pyar" -> "Say in a soft, warm, loving voice like a young wife talking to her husband: "
+    fun gemLegacy(e: String): String = when (e) {
+        "pyar" -> "Say in a soft, sweet, loving voice of a cute young girl talking to her boyfriend on the phone: "
         "khush" -> "Say cheerfully and excitedly: "
         "hansi" -> "Say while laughing happily, with real giggles: "
         "udas" -> "Say sadly, in a low, heavy voice: "
         "rona" -> "Say in a tearful, sobbing, broken voice, as if crying: "
         "shararat" -> "Say playfully and mischievously, teasing: "
         "naraz" -> "Say sounding annoyed and sulking: "
-        else -> "Say in a warm, natural, friendly young woman's voice: "
+        else -> "Say in a cute, bright, happy, smiling young girl's natural voice, like a real girl chatting on a phone call: "
+    }
+
+    // Naye Gemini 3.8: style alag, hansi/rona jaise tags text ke andar
+    fun gemStyle(e: String): String = when (e) {
+        "pyar" -> "soft, sweet and loving, slightly whispery, like a cute young girl talking to her boyfriend, high pitch"
+        "khush" -> "cheerful, excited and giggly, bright high pitch, smiling"
+        "hansi" -> "laughing happily and playful, bright high pitch"
+        "udas" -> "sad, low and heavy, slow"
+        "rona" -> "tearful and sobbing, broken voice, slow"
+        "shararat" -> "playful, teasing and mischievous, bright high pitch, smiling"
+        "naraz" -> "annoyed and sulking, cute"
+        else -> "cute, bright, happy young girl, warm, natural and conversational, smiling while speaking, slightly high pitch"
+    }
+
+    fun gemTag(e: String): String = when (e) {
+        "khush" -> "<giggle> "
+        "hansi" -> "<laugh> "
+        "udas" -> "<sigh> "
+        "rona" -> "<sob> "
+        "shararat" -> "<giggle> "
+        "naraz" -> "<sigh> "
+        else -> ""
     }
 
     fun dPitch(e: String): Float = when (e) {
@@ -156,6 +178,119 @@ object JvEmo {
             else -> 0.3
         }
         return JSONObject().put("stability", st).put("similarity_boost", 0.8).put("style", sy).put("use_speaker_boost", true)
+    }
+}
+
+// ---------------------------------------------------------------
+// Gemini awaaz ka test (app se sunne ke liye)
+// ---------------------------------------------------------------
+object JvGem {
+    private fun wavOf(pcm: ByteArray, rate: Int): ByteArray {
+        val b = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        b.put("RIFF".toByteArray())
+        b.putInt(36 + pcm.size)
+        b.put("WAVE".toByteArray())
+        b.put("fmt ".toByteArray())
+        b.putInt(16)
+        b.putShort(1.toShort())
+        b.putShort(1.toShort())
+        b.putInt(rate)
+        b.putInt(rate * 2)
+        b.putShort(2.toShort())
+        b.putShort(16.toShort())
+        b.put("data".toByteArray())
+        b.putInt(pcm.size)
+        return b.array() + pcm
+    }
+
+    private fun post(url: String, key: String, body: JSONObject): Pair<Int, String> {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.setRequestProperty("x-goog-api-key", key)
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+        conn.outputStream.use { it.write(body.toString().toByteArray()) }
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        return Pair(code, stream?.bufferedReader()?.use { it.readText() } ?: "")
+    }
+
+    private fun save(c: Context, audio: ByteArray, rate: Int): File {
+        val isWav = audio.size > 12 && audio[0] == 'R'.code.toByte() && audio[1] == 'I'.code.toByte() &&
+            audio[2] == 'F'.code.toByte() && audio[3] == 'F'.code.toByte()
+        val f = File(c.cacheDir, "jv_gem.wav")
+        f.writeBytes(if (isWav) audio else wavOf(audio, rate))
+        return f
+    }
+
+    fun synth(c: Context, text: String, e: String): Pair<File?, String> {
+        val p = c.getSharedPreferences("jv", Context.MODE_PRIVATE)
+        val key = p.getString("key_gemini", "") ?: ""
+        if (key.length < 20) return Pair(null, "Pehle Gemini key daalo")
+        val voice = (p.getString("gem_voice", "") ?: "").trim().ifEmpty { "Leda" }
+        var lastErr = "Gemini se awaaz nahi mili"
+        try {
+            // 1) naya Interactions API (Gemini 3.8 TTS): style alag, text sirf bolne wala
+            for (m in listOf("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")) {
+                val ann = JSONObject().put("type", "speech_metadata").put("style", JvEmo.gemStyle(e))
+                val item = JSONObject().put("type", "text").put("text", JvEmo.gemTag(e) + text)
+                    .put("annotations", JSONArray().put(ann))
+                val body = JSONObject()
+                    .put("model", m)
+                    .put("input", JSONArray().put(JSONObject().put("type", "user_input").put("content", JSONArray().put(item))))
+                    .put("response_format", JSONObject().put("type", "audio").put("mime_type", "audio/l16").put("sample_rate", 24000))
+                    .put("generation_config", JSONObject().put("speech_config", JSONArray().put(JSONObject().put("voice", voice))))
+                val r = post("https://generativelanguage.googleapis.com/v1beta/interactions", key, body)
+                if (r.first in 200..299) {
+                    var data = ""
+                    val steps = JSONObject(r.second).optJSONArray("steps")
+                    if (steps != null) {
+                        for (i in 0 until steps.length()) {
+                            val st = steps.getJSONObject(i)
+                            if (st.optString("type") != "model_output") continue
+                            val cont = st.optJSONArray("content") ?: continue
+                            for (j in 0 until cont.length()) {
+                                val ct = cont.getJSONObject(j)
+                                if (ct.optString("type") == "audio" && ct.optString("data").isNotEmpty()) data = ct.optString("data")
+                            }
+                        }
+                    }
+                    if (data.isNotEmpty()) {
+                        return Pair(save(c, android.util.Base64.decode(data, android.util.Base64.DEFAULT), 24000), "")
+                    }
+                    lastErr = "Gemini " + m + ": jawab mein awaaz nahi thi"
+                } else {
+                    lastErr = "Gemini " + m + " error " + r.first + ": " + r.second.take(100)
+                    if (r.first == 429) return Pair(null, lastErr)
+                }
+            }
+            // 2) purane models (generateContent)
+            for (m in listOf("gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts")) {
+                val part = JSONObject().put("text", JvEmo.gemLegacy(e) + text)
+                val body = JSONObject()
+                    .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(part))))
+                    .put("generationConfig", JSONObject()
+                        .put("responseModalities", JSONArray().put("AUDIO"))
+                        .put("speechConfig", JSONObject().put("voiceConfig",
+                            JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voice)))))
+                val r = post("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", key, body)
+                if (r.first in 200..299) {
+                    val id = JSONObject(r.second).getJSONArray("candidates").getJSONObject(0)
+                        .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getJSONObject("inlineData")
+                    var rate = 24000
+                    val rm = Regex("rate=(\\d+)").find(id.optString("mimeType", ""))
+                    if (rm != null) rate = rm.groupValues[1].toInt()
+                    return Pair(save(c, android.util.Base64.decode(id.getString("data"), android.util.Base64.DEFAULT), rate), "")
+                }
+                lastErr = "Gemini " + m + " error " + r.first + ": " + r.second.take(100)
+                if (r.first == 429) return Pair(null, lastErr)
+            }
+            return Pair(null, lastErr)
+        } catch (ex: Exception) {
+            return Pair(null, "Gemini masla: " + ex.message)
+        }
     }
 }
 
@@ -1015,13 +1150,28 @@ class VoiceService : Service() {
     private var paused = false
     private var pending: Pair<String, String>? = null
     @Volatile private var emo = "normal"
+    @Volatile private var lastSpoken = ""
+    @Volatile private var lastActive = 0L
     private var v3Bad = false
     private var gemBadUntil = 0L
     private val history = JSONArray()
     private var ringAnnounced = false
     private var ringNum: String? = null
 
-    private val WAKE = Regex("jarvis|जार्विस|जारविस|जार्विश|बेबी|baby|सुनो|suno|जान")
+    private fun wakeRx(): Regex {
+        val nm = (prefs.getString("ai_name", "MYRA") ?: "MYRA").lowercase(Locale.getDefault()).trim()
+        return Regex("jarvis|जार्विस|जारविस|जार्विश|myra|maira|मायरा|मैरा|माइरा|मीरा" + (if (nm.length >= 2) "|" + Regex.escape(nm) else ""))
+    }
+
+    private fun echoLike(t: String): Boolean {
+        if (lastSpoken.isEmpty() || System.currentTimeMillis() - lastActive > 15000L) return false
+        val words = t.split(" ").filter { it.length > 1 }
+        if (words.isEmpty()) return false
+        var hit = 0
+        for (w in words) if (lastSpoken.contains(w)) hit++
+        return hit * 100 / words.size >= 60
+    }
+
     private val STOP = Regex("chup|चुप|ruk jao|रुक जाओ|bas karo|बस करो|band karo|बंद करो")
 
     private fun say(s: String) {
@@ -1112,6 +1262,8 @@ class VoiceService : Service() {
     private fun finishSpeak() {
         speaking = false
         resume()
+        ignoreUntil = System.currentTimeMillis() + 1300L
+        lastActive = System.currentTimeMillis()
     }
 
     // ---------- sunna: mic hamesha khula, awaaz aate hi record, chup hote hi bhej do ----------
@@ -1318,10 +1470,21 @@ class VoiceService : Service() {
 
     // ---------- samajhna ----------
     private fun handle(t: String) {
+        val low = t.lowercase(Locale.getDefault())
+        if (echoLike(t)) {
+            resume()
+            return
+        }
+        val cc = JvActions.callControl(this, low)
+        val addressed = wakeRx().containsMatchIn(low)
+        val chatting = System.currentTimeMillis() - lastActive < 25000L
+        val wakeOnly = prefs.getBoolean("wake_only", true)
+        if (cc == null && pending == null && wakeOnly && !chatting && !addressed) {
+            resume()
+            return
+        }
         say("Tum: " + t)
         JvStore.hist(this, "me", t)
-        val low = t.lowercase(Locale.getDefault())
-        val cc = JvActions.callControl(this, low)
         if (cc != null) {
             speak(cc)
             return
@@ -1338,9 +1501,9 @@ class VoiceService : Service() {
             return
         }
         if (paused) {
-            if (WAKE.containsMatchIn(low)) {
+            if (addressed) {
                 paused = false
-                speak("हाँ जान, मैं यहीं हूँ।")
+                speak("हाँ, बोलो।")
             } else {
                 resume()
             }
@@ -1348,7 +1511,7 @@ class VoiceService : Service() {
         }
         if (STOP.containsMatchIn(low)) {
             paused = true
-            speak("ठीक है जान, मैं चुप हो गई। जब बुलाना हो, जान बोल देना।")
+            speak("ठीक है।")
             return
         }
         val post = JvActions.parsePost(t)
@@ -1444,6 +1607,7 @@ class VoiceService : Service() {
             speaking = true
             busy = true
             speakToken++
+            lastSpoken = text
             val my = speakToken
             val e = emo
             emo = "normal"
@@ -1497,60 +1661,16 @@ class VoiceService : Service() {
 
     private fun geminiSpeak(text: String, key: String, e: String) {
         Thread {
-            try {
-                val voice = (prefs.getString("gem_voice", "") ?: "").trim().ifEmpty { "Leda" }
-                val part = JSONObject().put("text", JvEmo.gemStyle(e) + text)
-                val body = JSONObject()
-                    .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(part))))
-                    .put("generationConfig", JSONObject()
-                        .put("responseModalities", JSONArray().put("AUDIO"))
-                        .put("speechConfig", JSONObject().put("voiceConfig",
-                            JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voice)))))
-                val first = prefs.getString("gem_model", "") ?: ""
-                val models = listOf(first, "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts")
-                    .filter { it.isNotEmpty() }.distinct()
-                var pcm: ByteArray? = null
-                var rate = 24000
-                for (m in models) {
-                    val conn = URL("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent").openConnection() as HttpURLConnection
-                    conn.requestMethod = "POST"
-                    conn.setRequestProperty("x-goog-api-key", key)
-                    conn.setRequestProperty("Content-Type", "application/json")
-                    conn.doOutput = true
-                    conn.connectTimeout = 15000
-                    conn.readTimeout = 60000
-                    conn.outputStream.use { it.write(body.toString().toByteArray()) }
-                    val code = conn.responseCode
-                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                    val txt = stream?.bufferedReader()?.use { it.readText() } ?: ""
-                    if (code in 200..299) {
-                        val id = JSONObject(txt).getJSONArray("candidates").getJSONObject(0)
-                            .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getJSONObject("inlineData")
-                        pcm = android.util.Base64.decode(id.getString("data"), android.util.Base64.DEFAULT)
-                        val mt = id.optString("mimeType", "")
-                        val rm = Regex("rate=(\\d+)").find(mt)
-                        if (rm != null) rate = rm.groupValues[1].toInt()
-                        prefs.edit().putString("gem_model", m).apply()
-                        break
-                    } else if (code == 429) {
-                        gemBadUntil = System.currentTimeMillis() + 10 * 60 * 1000L
-                        say("Gemini ki free hadd poori (429), 10 minute doosri awaaz")
-                        break
-                    } else {
-                        say("Gemini " + m + " error " + code + ": " + txt.take(100))
-                    }
+            val r = JvGem.synth(this, text, e)
+            val f = r.first
+            if (f == null) {
+                if (r.second.contains("429")) {
+                    gemBadUntil = System.currentTimeMillis() + 10 * 60 * 1000L
                 }
-                val data = pcm
-                if (data == null) {
-                    main.post { route(text, e, false) }
-                    return@Thread
-                }
-                val f = File(cacheDir, "jv_tts.wav")
-                f.writeBytes(wavOf(data, rate))
-                main.post { playFile(f, text) }
-            } catch (ex: Exception) {
-                say("Gemini masla: " + ex.message)
+                say(r.second)
                 main.post { route(text, e, false) }
+            } else {
+                main.post { playFile(f, text) }
             }
         }.start()
     }
