@@ -1201,8 +1201,10 @@ class MainActivity : Activity() {
         val okg = hasKey()
         val oko = (prefs.getString("key_openai", "") ?: "").length >= 20
         val okel = (prefs.getString("key_eleven", "") ?: "").length >= 20
+        val okgm = (prefs.getString("key_gemini", "") ?: "").length >= 20
         val oky = (prefs.getString("yt_key", "") ?: "").length >= 20
         ps.addView(label((if (okg) "●" else "○") + "  Groq (dimaag aur sunna)", 14f, if (okg) green else orange), lp(WRAP, WRAP, 8))
+        ps.addView(label((if (okgm) "●" else "○") + "  Gemini (FREE natural awaaz)", 14f, if (okgm) green else dim), lp(WRAP, WRAP, 4))
         ps.addView(label((if (okel) "●" else "○") + "  ElevenLabs (natural ladki awaaz)", 14f, if (okel) green else dim), lp(WRAP, WRAP, 4))
         ps.addView(label((if (oko) "●" else "○") + "  OpenAI awaaz (6 Jan 2027 tak)", 14f, if (oko) green else dim), lp(WRAP, WRAP, 4))
         ps.addView(label((if (oky) "●" else "○") + "  YouTube Data API", 14f, if (oky) green else dim), lp(WRAP, WRAP, 4))
@@ -1239,6 +1241,20 @@ class MainActivity : Activity() {
 
         val more = card()
         more.addView(label("Aur API keys", 14f, Color.WHITE))
+        val elFree = (prefs.getString("el_mode", "free") ?: "free") == "free"
+        val modeLbl = label(
+            if (elFree) "◉ ElevenLabs FREE mode: chhote jawab ElevenLabs se, baqi phone ki awaaz (dabake badlo)"
+            else "◉ ElevenLabs BEST mode: hamesha v3, emotions ke saath, paid plan chahiye (dabake badlo)",
+            12f, cyan)
+        modeLbl.setPadding(0, dp(10), 0, dp(4))
+        modeLbl.setOnClickListener {
+            prefs.edit().putString("el_mode", if (elFree) "best" else "free").apply()
+            show(3)
+        }
+        more.addView(modeLbl)
+        more.addView(label("Is mahine ElevenLabs ke " + prefs.getInt("el_used", 0) + " akshar use hue", 11f, dim))
+        keyRow(more, "Gemini key (FREE natural awaaz)", "key_gemini", "AIza...")
+        keyRow(more, "Gemini awaaz ka naam (khali = Leda)", "gem_voice", "Leda, Kore, Aoede, Zephyr, Sulafat")
         keyRow(more, "ElevenLabs key (natural ladki awaaz)", "key_eleven", "sk_...")
         keyRow(more, "ElevenLabs Voice ID (khali = default)", "el_voice", "voice id")
         keyRow(more, "OpenAI key (6 Jan 2027 tak chalegi)", "key_openai", "sk-...")
