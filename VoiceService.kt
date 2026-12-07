@@ -233,7 +233,8 @@ object JvGem {
         var lastErr = "Gemini se awaaz nahi mili"
         try {
             // 1) naya Interactions API (Gemini 3.8 TTS): style alag, text sirf bolne wala
-            for (m in listOf("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")) {
+            // lite pehle, taake flash ki free limit bachi rahe
+            for (m in listOf("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts")) {
                 val ann = JSONObject().put("type", "speech_metadata").put("style", JvEmo.gemStyle(e))
                 val item = JSONObject().put("type", "text").put("text", JvEmo.gemTag(e) + text)
                     .put("annotations", JSONArray().put(ann))
@@ -262,8 +263,8 @@ object JvGem {
                     }
                     lastErr = "Gemini " + m + ": jawab mein awaaz nahi thi"
                 } else {
+                    // 429 par rukte nahi, agla model try karte hain
                     lastErr = "Gemini " + m + " error " + r.first + ": " + r.second.take(100)
-                    if (r.first == 429) return Pair(null, lastErr)
                 }
             }
             // 2) purane models (generateContent)
@@ -285,7 +286,6 @@ object JvGem {
                     return Pair(save(c, android.util.Base64.decode(id.getString("data"), android.util.Base64.DEFAULT), rate), "")
                 }
                 lastErr = "Gemini " + m + " error " + r.first + ": " + r.second.take(100)
-                if (r.first == 429) return Pair(null, lastErr)
             }
             return Pair(null, lastErr)
         } catch (ex: Exception) {
