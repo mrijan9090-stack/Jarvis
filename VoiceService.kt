@@ -47,6 +47,107 @@ import java.util.Date
 import java.util.Locale
 
 // ---------------------------------------------------------------
+// Bhaav (hansna, rona, udaas hona ...)
+// ---------------------------------------------------------------
+object JvEmo {
+    // jawab ki shuruaat ke [tag] ko padhta hai, (bhaav, saaf text) lauta hai
+    fun parse(raw: String): Pair<String, String> {
+        val m = Regex("^\\s*[\\[(]([^\\])]{1,14})[\\])]\\s*").find(raw) ?: return Pair("normal", raw.trim())
+        val t = m.groupValues[1].lowercase(Locale.getDefault())
+        val e = when {
+            t.contains("प्यार") || t.contains("pyar") || t.contains("pyaar") -> "pyar"
+            t.contains("खुश") || t.contains("khush") -> "khush"
+            t.contains("हँस") || t.contains("हंस") || t.contains("hans") -> "hansi"
+            t.contains("उदास") || t.contains("udas") -> "udas"
+            t.contains("रोना") || t.contains("rona") || t.contains("रो") -> "rona"
+            t.contains("शरारत") || t.contains("shararat") -> "shararat"
+            t.contains("नाराज") || t.contains("naraz") -> "naraz"
+            else -> "normal"
+        }
+        return Pair(e, raw.substring(m.range.last + 1).trim())
+    }
+
+    fun emoji(e: String): String = when (e) {
+        "pyar" -> "😍"
+        "khush" -> "😊"
+        "hansi" -> "😂"
+        "udas" -> "😔"
+        "rona" -> "😭"
+        "shararat" -> "😏"
+        "naraz" -> "😠"
+        else -> ""
+    }
+
+    // ElevenLabs v3 ke audio tags
+    fun tag(e: String): String = when (e) {
+        "pyar" -> "[whispers] "
+        "khush" -> "[excited] "
+        "hansi" -> "[laughs] "
+        "udas" -> "[sad] [sighs] "
+        "rona" -> "[crying] "
+        "shararat" -> "[mischievously] "
+        "naraz" -> "[angry] "
+        else -> ""
+    }
+
+    // purani awaaz ya phone ki awaaz ke liye likhi hui awaazein
+    fun interj(e: String): String = when (e) {
+        "hansi" -> "हा हा हा! "
+        "rona" -> "सुँ... सुँ... "
+        "udas" -> "हाय... "
+        "shararat" -> "हीही... "
+        "naraz" -> "हुँह! "
+        else -> ""
+    }
+
+    fun dPitch(e: String): Float = when (e) {
+        "khush" -> 0.1f
+        "hansi" -> 0.15f
+        "udas" -> -0.15f
+        "rona" -> -0.1f
+        "pyar" -> 0.03f
+        "shararat" -> 0.15f
+        "naraz" -> -0.05f
+        else -> 0f
+    }
+
+    fun dRate(e: String): Float = when (e) {
+        "khush" -> 0.08f
+        "hansi" -> 0.1f
+        "udas" -> -0.15f
+        "rona" -> -0.25f
+        "pyar" -> -0.1f
+        "shararat" -> 0.05f
+        "naraz" -> 0.1f
+        else -> 0f
+    }
+
+    fun settings(e: String): JSONObject {
+        val st = when (e) {
+            "khush" -> 0.35
+            "hansi" -> 0.3
+            "udas" -> 0.6
+            "rona" -> 0.3
+            "shararat" -> 0.35
+            "naraz" -> 0.35
+            "pyar" -> 0.55
+            else -> 0.5
+        }
+        val sy = when (e) {
+            "khush" -> 0.55
+            "hansi" -> 0.6
+            "udas" -> 0.5
+            "rona" -> 0.7
+            "shararat" -> 0.6
+            "naraz" -> 0.65
+            "pyar" -> 0.45
+            else -> 0.3
+        }
+        return JSONObject().put("stability", st).put("similarity_boost", 0.8).put("style", sy).put("use_speaker_boost", true)
+    }
+}
+
+// ---------------------------------------------------------------
 // Awaaz (TTS) ka chunav aur setting
 // ---------------------------------------------------------------
 object JvVoice {
@@ -62,10 +163,10 @@ object JvVoice {
         }
     }
 
-    fun apply(t: TextToSpeech, p: SharedPreferences) {
+    fun apply(t: TextToSpeech, p: SharedPreferences, e: String = "normal") {
         try {
-            t.setPitch(0.6f + p.getInt("pitch", 65) / 100f)
-            t.setSpeechRate(0.5f + p.getInt("rate", 45) / 100f)
+            t.setPitch(Math.max(0.5f, 0.6f + p.getInt("pitch", 65) / 100f + JvEmo.dPitch(e)))
+            t.setSpeechRate(Math.max(0.4f, 0.5f + p.getInt("rate", 45) / 100f + JvEmo.dRate(e)))
             t.setLanguage(Locale("hi", "IN"))
             val want = p.getString("voice", "") ?: ""
             val list = candidates(t)
@@ -901,6 +1002,8 @@ class VoiceService : Service() {
     private var capThread: Thread? = null
     private var paused = false
     private var pending: Pair<String, String>? = null
+    @Volatile private var emo = "normal"
+    private var v3Bad = false
     private val history = JSONArray()
     private var ringAnnounced = false
     private var ringNum: String? = null
@@ -1238,9 +1341,11 @@ class VoiceService : Service() {
             return
         }
         val started = JvActions.asyncHandle(this, t) { a, _ ->
-            JvStore.hist(this, "ai", a)
-            say("JARVIS: " + a)
-            speak(a)
+            val pe = JvEmo.parse(a)
+            JvStore.hist(this, "ai", pe.second)
+            say("JARVIS: " + pe.second)
+            emo = pe.first
+            speak(pe.second)
         }
         if (started) {
             say("इंटरनेट पर देख रही हूँ...")
@@ -1284,10 +1389,12 @@ class VoiceService : Service() {
                     if (reply.isEmpty()) reply = "हम्म, मुझे समझ नहीं आया जान, फिर से बोलो ना।"
                     val r = reply
                     main.post {
-                        history.put(JSONObject().put("role", "assistant").put("content", r))
-                        JvStore.hist(this, "ai", r)
-                        say("JARVIS: " + r)
-                        speak(r)
+                        val pe = JvEmo.parse(r)
+                        history.put(JSONObject().put("role", "assistant").put("content", pe.second))
+                        JvStore.hist(this, "ai", pe.second)
+                        say("JARVIS: " + JvEmo.emoji(pe.first) + " " + pe.second)
+                        emo = pe.first
+                        speak(pe.second)
                     }
                 } else {
                     main.post {
@@ -1311,64 +1418,85 @@ class VoiceService : Service() {
             busy = true
             speakToken++
             val my = speakToken
+            val e = emo
+            emo = "normal"
             val el = prefs.getString("key_eleven", "") ?: ""
             val oa = prefs.getString("key_openai", "") ?: ""
-            if (el.length >= 20) elevenSpeak(text, el)
+            if (el.length >= 20) elevenSpeak(text, el, e)
             else if (oa.length >= 20) openAiSpeak(text, oa)
-            else androidSpeak(text)
+            else androidSpeak(text, e)
             main.postDelayed({
                 if (speaking && my == speakToken) finishSpeak()
             }, 40000)
         }
     }
 
-    private fun androidSpeak(text: String) {
+    private fun androidSpeak(text: String, e: String = "normal") {
         val t = tts
         if (t == null || !ttsReady) {
             say(text)
             finishSpeak()
             return
         }
-        JvVoice.apply(t, prefs)
-        val r = t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jv" + System.currentTimeMillis())
+        JvVoice.apply(t, prefs, e)
+        val r = t.speak(JvEmo.interj(e) + text, TextToSpeech.QUEUE_FLUSH, null, "jv" + System.currentTimeMillis())
         if (r != TextToSpeech.SUCCESS) finishSpeak()
     }
 
-    private fun elevenSpeak(text: String, key: String) {
+    private fun eleven(vid: String, key: String, body: JSONObject): Pair<Int, ByteArray> {
+        val conn = URL("https://api.elevenlabs.io/v1/text-to-speech/" + vid + "?output_format=mp3_44100_128").openConnection() as HttpURLConnection
+        conn.requestMethod = "POST"
+        conn.setRequestProperty("xi-api-key", key)
+        conn.setRequestProperty("Content-Type", "application/json")
+        conn.setRequestProperty("Accept", "audio/mpeg")
+        conn.doOutput = true
+        conn.connectTimeout = 15000
+        conn.readTimeout = 60000
+        conn.outputStream.use { it.write(body.toString().toByteArray()) }
+        val code = conn.responseCode
+        val bytes = if (code in 200..299) conn.inputStream.use { it.readBytes() }
+        else (conn.errorStream?.use { it.readBytes() } ?: ByteArray(0))
+        return Pair(code, bytes)
+    }
+
+    private fun elevenSpeak(text: String, key: String, e: String) {
         Thread {
             try {
                 val vid = (prefs.getString("el_voice", "") ?: "").trim().ifEmpty { "EXAVITQu4vr4xnSDxMaL" }
-                val vs = JSONObject()
-                    .put("stability", 0.45)
-                    .put("similarity_boost", 0.8)
-                    .put("style", 0.35)
-                    .put("use_speaker_boost", true)
-                val body = JSONObject()
-                    .put("text", text)
-                    .put("model_id", "eleven_multilingual_v2")
-                    .put("voice_settings", vs)
-                val conn = URL("https://api.elevenlabs.io/v1/text-to-speech/" + vid + "?output_format=mp3_44100_128").openConnection() as HttpURLConnection
-                conn.requestMethod = "POST"
-                conn.setRequestProperty("xi-api-key", key)
-                conn.setRequestProperty("Content-Type", "application/json")
-                conn.setRequestProperty("Accept", "audio/mpeg")
-                conn.doOutput = true
-                conn.connectTimeout = 15000
-                conn.readTimeout = 60000
-                conn.outputStream.use { it.write(body.toString().toByteArray()) }
-                val code = conn.responseCode
-                if (code in 200..299) {
-                    val f = File(cacheDir, "jv_tts.mp3")
-                    f.writeBytes(conn.inputStream.use { it.readBytes() })
-                    main.post { playFile(f, text) }
-                } else {
-                    val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
-                    say("ElevenLabs error " + code + ": " + err.take(120))
-                    main.post { androidSpeak(text) }
+                var audio: ByteArray? = null
+                if (!v3Bad) {
+                    val b3 = JSONObject()
+                        .put("text", JvEmo.tag(e) + text)
+                        .put("model_id", "eleven_v3")
+                        .put("voice_settings", JSONObject().put("stability", 0.0))
+                    val r3 = eleven(vid, key, b3)
+                    if (r3.first in 200..299) {
+                        audio = r3.second
+                    } else {
+                        if (r3.first == 400 || r3.first == 404 || r3.first == 422) v3Bad = true
+                        say("ElevenLabs v3 nahi chali (" + r3.first + "), purani awaaz")
+                    }
                 }
-            } catch (e: Exception) {
-                say("ElevenLabs masla: " + e.message)
-                main.post { androidSpeak(text) }
+                if (audio == null) {
+                    val b2 = JSONObject()
+                        .put("text", JvEmo.interj(e) + text)
+                        .put("model_id", "eleven_multilingual_v2")
+                        .put("voice_settings", JvEmo.settings(e))
+                    val r2 = eleven(vid, key, b2)
+                    if (r2.first in 200..299) {
+                        audio = r2.second
+                    } else {
+                        say("ElevenLabs error " + r2.first + ": " + String(r2.second).take(120))
+                        main.post { androidSpeak(text, e) }
+                        return@Thread
+                    }
+                }
+                val f = File(cacheDir, "jv_tts.mp3")
+                f.writeBytes(audio ?: ByteArray(0))
+                main.post { playFile(f, text) }
+            } catch (ex: Exception) {
+                say("ElevenLabs masla: " + ex.message)
+                main.post { androidSpeak(text, e) }
             }
         }.start()
     }
