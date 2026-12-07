@@ -26,6 +26,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Canvas
+import android.media.MediaPlayer
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
@@ -216,6 +217,10 @@ class MainActivity : Activity() {
     private var chatContainer: LinearLayout? = null
     private var chatScroll: ScrollView? = null
     private val chatLog = ArrayList<Pair<String, String>>()
+    private val gemVoices = listOf(
+        "Leda", "Zephyr", "Kore", "Aoede", "Autonoe", "Callirrhoe", "Despina",
+        "Erinome", "Laomedeia", "Achernar", "Gacrux", "Pulcherrima", "Vindemiatrix", "Sulafat"
+    )
     private val models = listOf(
         "openai/gpt-oss-120b",
         "openai/gpt-oss-20b"
@@ -1257,6 +1262,33 @@ class MainActivity : Activity() {
         more.addView(label("Is mahine ElevenLabs ke " + prefs.getInt("el_used", 0) + " akshar use hue", 11f, dim))
         keyRow(more, "Gemini key (FREE natural awaaz)", "key_gemini", "AIza...")
         keyRow(more, "Gemini awaaz ka naam (khali = Leda)", "gem_voice", "Leda, Kore, Aoede, Zephyr, Sulafat")
+        val gv = btn("Gemini awaaz badlo aur suno", cyan, dark)
+        gv.setOnClickListener {
+            val now = (prefs.getString("gem_voice", "") ?: "").ifEmpty { "Leda" }
+            val i = gemVoices.indexOf(now)
+            val nv = gemVoices[(i + 1) % gemVoices.size]
+            prefs.edit().putString("gem_voice", nv).apply()
+            Toast.makeText(this, "Awaaz: " + nv, Toast.LENGTH_SHORT).show()
+            Thread {
+                val r = JvGem.synth(this, "हाँ बेबी, मैं तुम्हारी आवाज़ हूँ। कैसी लग रही हूँ?", "khush")
+                runOnUiThread {
+                    val f = r.first
+                    if (f == null) {
+                        Toast.makeText(this, r.second, Toast.LENGTH_LONG).show()
+                    } else {
+                        try {
+                            val mp = MediaPlayer()
+                            mp.setDataSource(f.absolutePath)
+                            mp.setOnCompletionListener { it.release() }
+                            mp.prepare()
+                            mp.start()
+                        } catch (e: Exception) {
+                        }
+                    }
+                }
+            }.start()
+        }
+        more.addView(gv)
         keyRow(more, "ElevenLabs key (natural ladki awaaz)", "key_eleven", "sk_...")
         keyRow(more, "ElevenLabs Voice ID (khali = default)", "el_voice", "voice id")
         keyRow(more, "OpenAI key (6 Jan 2027 tak chalegi)", "key_openai", "sk-...")
@@ -1616,6 +1648,18 @@ class MainActivity : Activity() {
         val hint = label("बस बोलो, कुछ दबाने की ज़रूरत नहीं। ऑर्ब दबाओ तो चालू/बंद।", 12f, dim)
         hint.gravity = Gravity.CENTER
         root.addView(hint, lp(MATCH, WRAP, 6))
+        val wo = prefs.getBoolean("wake_only", true)
+        val wl = label(
+            if (wo) "◉ सिर्फ़ नाम लेने पर जवाब (मायरा / जार्विस). बात शुरू होने के बाद 25 सेकंड तक बिना नाम के भी। (दबाकर बदलो)"
+            else "○ हमेशा सुनकर जवाब (शोर पर भी बोल सकती है) (दबाकर बदलो)",
+            12f, cyan)
+        wl.setPadding(0, dp(12), 0, dp(4))
+        wl.setOnClickListener {
+            prefs.edit().putBoolean("wake_only", !wo).apply()
+            show(11)
+        }
+        root.addView(wl)
+        root.addView(label("चुप कराने के लिए बोलो: 'मायरा चुप हो जाओ'। वापस बुलाने के लिए उसका नाम लो।", 11f, dim), lp(WRAP, WRAP, 2))
         if (!hasKey()) root.addView(keyCard { show(11) }, lp(MATCH, WRAP, 14))
         val lc = card()
         lc.addView(label("LIVE LOG", 13f, cyan))
@@ -2041,6 +2085,7 @@ class OrbView(c: Context) : View(c) {
 
 class LinkView(c: Context) : View(c) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val t0 = System.nanoTime()
     private val cols = intArrayOf(
         Color.parseColor("#4fc3f7"), Color.parseColor("#ffb74d"),
         Color.parseColor("#e0e0e0"), Color.parseColor("#81c784")
@@ -2056,17 +2101,31 @@ class LinkView(c: Context) : View(c) {
         val gap = 12f * d
         val total = 4f * pillH + 3f * gap
         val top = (h - total) / 2f
+        val t = (System.nanoTime() - t0) / 1.0e9f
         for (i in 0 until 4) {
-            val y = top + pillH / 2f + i * (pillH + gap)
-            paint.color = cols[i]
+            val x0 = 0f
+            val y0 = top + pillH / 2f + i * (pillH + gap)
+            val x1 = w * 0.6f
+            val y1 = y0
+            val x2 = w + 18f * d
+            val y2 = cy + (i - 1.5f) * 7f * d
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 2f * d
+            paint.color = (cols[i] and 0x00ffffff) or (110 shl 24)
             val path = Path()
-            path.moveTo(0f, y)
-            path.quadTo(w * 0.6f, y, w + 18f * d, cy + (i - 1.5f) * 7f * d)
+            path.moveTo(x0, y0)
+            path.quadTo(x1, y1, x2, y2)
             canvas.drawPath(path, paint)
             paint.style = Paint.Style.FILL
-            canvas.drawCircle(w + 18f * d, cy + (i - 1.5f) * 7f * d, 3.5f * d, paint)
+            for (k in 0 until 3) {
+                val u = (t * 0.5f + k / 3f + i * 0.17f) % 1f
+                val v = 1f - u
+                val x = v * v * x0 + 2f * v * u * x1 + u * u * x2
+                val y = v * v * y0 + 2f * v * u * y1 + u * u * y2
+                paint.color = cols[i]
+                canvas.drawCircle(x, y, (2.2f + 2.2f * u) * d, paint)
+            }
         }
+        postInvalidateOnAnimation()
     }
 }
