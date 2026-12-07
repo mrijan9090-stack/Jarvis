@@ -1190,9 +1190,11 @@ class MainActivity : Activity() {
         ps.addView(label("PROVIDER STATUS", 13f, cyan))
         val okg = hasKey()
         val oko = (prefs.getString("key_openai", "") ?: "").length >= 20
+        val okel = (prefs.getString("key_eleven", "") ?: "").length >= 20
         val oky = (prefs.getString("yt_key", "") ?: "").length >= 20
         ps.addView(label((if (okg) "●" else "○") + "  Groq (dimaag aur sunna)", 14f, if (okg) green else orange), lp(WRAP, WRAP, 8))
-        ps.addView(label((if (oko) "●" else "○") + "  OpenAI (ladki wali natural awaaz)", 14f, if (oko) green else dim), lp(WRAP, WRAP, 4))
+        ps.addView(label((if (okel) "●" else "○") + "  ElevenLabs (natural ladki awaaz)", 14f, if (okel) green else dim), lp(WRAP, WRAP, 4))
+        ps.addView(label((if (oko) "●" else "○") + "  OpenAI awaaz (6 Jan 2027 tak)", 14f, if (oko) green else dim), lp(WRAP, WRAP, 4))
         ps.addView(label((if (oky) "●" else "○") + "  YouTube Data API", 14f, if (oky) green else dim), lp(WRAP, WRAP, 4))
         ps.addView(label((if (VoiceService.running) "●" else "○") + "  Voice service", 14f, if (VoiceService.running) green else dim), lp(WRAP, WRAP, 4))
         root.addView(ps, lp(MATCH, WRAP, 16))
@@ -1227,7 +1229,9 @@ class MainActivity : Activity() {
 
         val more = card()
         more.addView(label("Aur API keys", 14f, Color.WHITE))
-        keyRow(more, "OpenAI key (natural ladki awaaz ke liye)", "key_openai", "sk-...")
+        keyRow(more, "ElevenLabs key (natural ladki awaaz)", "key_eleven", "sk_...")
+        keyRow(more, "ElevenLabs Voice ID (khali = default)", "el_voice", "voice id")
+        keyRow(more, "OpenAI key (6 Jan 2027 tak chalegi)", "key_openai", "sk-...")
         keyRow(more, "YouTube Data API key", "yt_key", "AIza...")
         keyRow(more, "Tumhara YouTube channel (@naam)", "yt_channel", "@mychannel")
         more.addView(label("Keys sirf aapke phone mein rehti hain.", 11f, dim), lp(WRAP, WRAP, 10))
