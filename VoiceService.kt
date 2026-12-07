@@ -1178,7 +1178,7 @@ class VoiceService : Service() {
                 voiced = 0
                 continue
             }
-            val thr = Math.max(noise * 3.0, 700.0)
+            val thr = Math.max(noise * 3.0, 900.0)
             if (!inSpeech) {
                 if (rms > thr) {
                     inSpeech = true
@@ -1205,7 +1205,7 @@ class VoiceService : Service() {
                     val bytes = out.toByteArray()
                     out.reset()
                     pre.clear()
-                    if (voiced >= 15) {
+                    if (voiced >= 20) {
                         busy = true
                         Thread { transcribeAndHandle(bytes) }.start()
                     }
@@ -1254,6 +1254,7 @@ class VoiceService : Service() {
         }
         field("model", model)
         field("language", "hi")
+        field("response_format", "verbose_json")
         field("temperature", "0")
         field("prompt", "जार्विस, बेबी, जान, कॉल, यूट्यूब, इंस्टाग्राम, रिमाइंडर")
         os.write(("--" + bd + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\n").toByteArray())
@@ -1264,7 +1265,20 @@ class VoiceService : Service() {
         val code = conn.responseCode
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
         val txt = stream.bufferedReader().use { it.readText() }
-        if (code in 200..299) return JSONObject(txt).optString("text", "")
+        if (code in 200..299) {
+            val j = JSONObject(txt)
+            val segs = j.optJSONArray("segments")
+            if (segs == null || segs.length() == 0) return j.optString("text", "")
+            // shor ya samajh na aane wale tukde chhod do
+            val sb = StringBuilder()
+            for (i in 0 until segs.length()) {
+                val sg = segs.getJSONObject(i)
+                if (sg.optDouble("no_speech_prob", 0.0) < 0.6 && sg.optDouble("avg_logprob", 0.0) > -1.3) {
+                    sb.append(sg.optString("text")).append(' ')
+                }
+            }
+            return sb.toString().trim()
+        }
         say("STT error " + code + " (" + model + "): " + txt.take(120))
         return null
     }
@@ -1283,7 +1297,7 @@ class VoiceService : Service() {
         }
         val w = wav(pcm)
         var text = ""
-        for (m in listOf(JvCfg.STT, "whisper-large-v3")) {
+        for (m in listOf(JvCfg.STT, "whisper-large-v3-turbo")) {
             try {
                 val r = sttRequest(key, m, w)
                 if (r != null) {
