@@ -1311,8 +1311,11 @@ class VoiceService : Service() {
             busy = true
             speakToken++
             val my = speakToken
+            val el = prefs.getString("key_eleven", "") ?: ""
             val oa = prefs.getString("key_openai", "") ?: ""
-            if (oa.length >= 20) openAiSpeak(text, oa) else androidSpeak(text)
+            if (el.length >= 20) elevenSpeak(text, el)
+            else if (oa.length >= 20) openAiSpeak(text, oa)
+            else androidSpeak(text)
             main.postDelayed({
                 if (speaking && my == speakToken) finishSpeak()
             }, 40000)
@@ -1329,6 +1332,45 @@ class VoiceService : Service() {
         JvVoice.apply(t, prefs)
         val r = t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jv" + System.currentTimeMillis())
         if (r != TextToSpeech.SUCCESS) finishSpeak()
+    }
+
+    private fun elevenSpeak(text: String, key: String) {
+        Thread {
+            try {
+                val vid = (prefs.getString("el_voice", "") ?: "").trim().ifEmpty { "EXAVITQu4vr4xnSDxMaL" }
+                val vs = JSONObject()
+                    .put("stability", 0.45)
+                    .put("similarity_boost", 0.8)
+                    .put("style", 0.35)
+                    .put("use_speaker_boost", true)
+                val body = JSONObject()
+                    .put("text", text)
+                    .put("model_id", "eleven_multilingual_v2")
+                    .put("voice_settings", vs)
+                val conn = URL("https://api.elevenlabs.io/v1/text-to-speech/" + vid + "?output_format=mp3_44100_128").openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.setRequestProperty("xi-api-key", key)
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.setRequestProperty("Accept", "audio/mpeg")
+                conn.doOutput = true
+                conn.connectTimeout = 15000
+                conn.readTimeout = 60000
+                conn.outputStream.use { it.write(body.toString().toByteArray()) }
+                val code = conn.responseCode
+                if (code in 200..299) {
+                    val f = File(cacheDir, "jv_tts.mp3")
+                    f.writeBytes(conn.inputStream.use { it.readBytes() })
+                    main.post { playFile(f, text) }
+                } else {
+                    val err = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                    say("ElevenLabs error " + code + ": " + err.take(120))
+                    main.post { androidSpeak(text) }
+                }
+            } catch (e: Exception) {
+                say("ElevenLabs masla: " + e.message)
+                main.post { androidSpeak(text) }
+            }
+        }.start()
     }
 
     private fun openAiSpeak(text: String, key: String) {
