@@ -100,6 +100,18 @@ object JvEmo {
         else -> ""
     }
 
+    // Gemini TTS ko style batane wali line
+    fun gemStyle(e: String): String = when (e) {
+        "pyar" -> "Say in a soft, warm, loving voice like a young wife talking to her husband: "
+        "khush" -> "Say cheerfully and excitedly: "
+        "hansi" -> "Say while laughing happily, with real giggles: "
+        "udas" -> "Say sadly, in a low, heavy voice: "
+        "rona" -> "Say in a tearful, sobbing, broken voice, as if crying: "
+        "shararat" -> "Say playfully and mischievously, teasing: "
+        "naraz" -> "Say sounding annoyed and sulking: "
+        else -> "Say in a warm, natural, friendly young woman's voice: "
+    }
+
     fun dPitch(e: String): Float = when (e) {
         "khush" -> 0.1f
         "hansi" -> 0.15f
@@ -1004,6 +1016,7 @@ class VoiceService : Service() {
     private var pending: Pair<String, String>? = null
     @Volatile private var emo = "normal"
     private var v3Bad = false
+    private var gemBadUntil = 0L
     private val history = JSONArray()
     private var ringAnnounced = false
     private var ringNum: String? = null
@@ -1420,11 +1433,7 @@ class VoiceService : Service() {
             val my = speakToken
             val e = emo
             emo = "normal"
-            val el = prefs.getString("key_eleven", "") ?: ""
-            val oa = prefs.getString("key_openai", "") ?: ""
-            if (el.length >= 20) elevenSpeak(text, el, e)
-            else if (oa.length >= 20) openAiSpeak(text, oa)
-            else androidSpeak(text, e)
+            route(text, e, true)
             main.postDelayed({
                 if (speaking && my == speakToken) finishSpeak()
             }, 40000)
@@ -1441,6 +1450,113 @@ class VoiceService : Service() {
         JvVoice.apply(t, prefs, e)
         val r = t.speak(JvEmo.interj(e) + text, TextToSpeech.QUEUE_FLUSH, null, "jv" + System.currentTimeMillis())
         if (r != TextToSpeech.SUCCESS) finishSpeak()
+    }
+
+    // awaaz ka raasta: Gemini (free) -> ElevenLabs -> OpenAI -> phone
+    private fun route(text: String, e: String, useGem: Boolean) {
+        val gk = prefs.getString("key_gemini", "") ?: ""
+        val el = prefs.getString("key_eleven", "") ?: ""
+        val oa = prefs.getString("key_openai", "") ?: ""
+        if (useGem && gk.length >= 20 && System.currentTimeMillis() > gemBadUntil) geminiSpeak(text, gk, e)
+        else if (el.length >= 20 && elAllowed(text)) elevenSpeak(text, el, e)
+        else if (oa.length >= 20) openAiSpeak(text, oa)
+        else androidSpeak(text, e)
+    }
+
+    private fun wavOf(pcm: ByteArray, rate: Int): ByteArray {
+        val b = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        b.put("RIFF".toByteArray())
+        b.putInt(36 + pcm.size)
+        b.put("WAVE".toByteArray())
+        b.put("fmt ".toByteArray())
+        b.putInt(16)
+        b.putShort(1.toShort())
+        b.putShort(1.toShort())
+        b.putInt(rate)
+        b.putInt(rate * 2)
+        b.putShort(2.toShort())
+        b.putShort(16.toShort())
+        b.put("data".toByteArray())
+        b.putInt(pcm.size)
+        return b.array() + pcm
+    }
+
+    private fun geminiSpeak(text: String, key: String, e: String) {
+        Thread {
+            try {
+                val voice = (prefs.getString("gem_voice", "") ?: "").trim().ifEmpty { "Leda" }
+                val part = JSONObject().put("text", JvEmo.gemStyle(e) + text)
+                val body = JSONObject()
+                    .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(part))))
+                    .put("generationConfig", JSONObject()
+                        .put("responseModalities", JSONArray().put("AUDIO"))
+                        .put("speechConfig", JSONObject().put("voiceConfig",
+                            JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voice)))))
+                val first = prefs.getString("gem_model", "") ?: ""
+                val models = listOf(first, "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts")
+                    .filter { it.isNotEmpty() }.distinct()
+                var pcm: ByteArray? = null
+                var rate = 24000
+                for (m in models) {
+                    val conn = URL("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent").openConnection() as HttpURLConnection
+                    conn.requestMethod = "POST"
+                    conn.setRequestProperty("x-goog-api-key", key)
+                    conn.setRequestProperty("Content-Type", "application/json")
+                    conn.doOutput = true
+                    conn.connectTimeout = 15000
+                    conn.readTimeout = 60000
+                    conn.outputStream.use { it.write(body.toString().toByteArray()) }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val txt = stream?.bufferedReader()?.use { it.readText() } ?: ""
+                    if (code in 200..299) {
+                        val id = JSONObject(txt).getJSONArray("candidates").getJSONObject(0)
+                            .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getJSONObject("inlineData")
+                        pcm = android.util.Base64.decode(id.getString("data"), android.util.Base64.DEFAULT)
+                        val mt = id.optString("mimeType", "")
+                        val rm = Regex("rate=(\\d+)").find(mt)
+                        if (rm != null) rate = rm.groupValues[1].toInt()
+                        prefs.edit().putString("gem_model", m).apply()
+                        break
+                    } else if (code == 429) {
+                        gemBadUntil = System.currentTimeMillis() + 10 * 60 * 1000L
+                        say("Gemini ki free hadd poori (429), 10 minute doosri awaaz")
+                        break
+                    } else {
+                        say("Gemini " + m + " error " + code + ": " + txt.take(100))
+                    }
+                }
+                val data = pcm
+                if (data == null) {
+                    main.post { route(text, e, false) }
+                    return@Thread
+                }
+                val f = File(cacheDir, "jv_tts.wav")
+                f.writeBytes(wavOf(data, rate))
+                main.post { playFile(f, text) }
+            } catch (ex: Exception) {
+                say("Gemini masla: " + ex.message)
+                main.post { route(text, e, false) }
+            }
+        }.start()
+    }
+
+    // Free mode: sirf chhote jawab ElevenLabs se, mahine ki hadd ke andar
+    private fun elAllowed(text: String): Boolean {
+        val mode = prefs.getString("el_mode", "free") ?: "free"
+        if (mode != "free") return true
+        if (text.length > 160) return false
+        val ym = SimpleDateFormat("yyyyMM", Locale.US).format(Date())
+        if ((prefs.getString("el_month", "") ?: "") != ym) {
+            prefs.edit().putString("el_month", ym).putInt("el_used", 0).apply()
+        }
+        val ok = prefs.getInt("el_used", 0) + text.length <= 9000
+        if (!ok) say("ElevenLabs free hadd poori, ab phone ki awaaz")
+        return ok
+    }
+
+    private fun elCount(n: Int) {
+        prefs.edit().putInt("el_used", prefs.getInt("el_used", 0) + n).apply()
     }
 
     private fun eleven(vid: String, key: String, body: JSONObject): Pair<Int, ByteArray> {
@@ -1464,7 +1580,8 @@ class VoiceService : Service() {
             try {
                 val vid = (prefs.getString("el_voice", "") ?: "").trim().ifEmpty { "EXAVITQu4vr4xnSDxMaL" }
                 var audio: ByteArray? = null
-                if (!v3Bad) {
+                val free = (prefs.getString("el_mode", "free") ?: "free") == "free"
+                if (!v3Bad && !free) {
                     val b3 = JSONObject()
                         .put("text", JvEmo.tag(e) + text)
                         .put("model_id", "eleven_v3")
@@ -1480,7 +1597,7 @@ class VoiceService : Service() {
                 if (audio == null) {
                     val b2 = JSONObject()
                         .put("text", JvEmo.interj(e) + text)
-                        .put("model_id", "eleven_multilingual_v2")
+                        .put("model_id", if (free) "eleven_flash_v2_5" else "eleven_multilingual_v2")
                         .put("voice_settings", JvEmo.settings(e))
                     val r2 = eleven(vid, key, b2)
                     if (r2.first in 200..299) {
@@ -1493,6 +1610,7 @@ class VoiceService : Service() {
                 }
                 val f = File(cacheDir, "jv_tts.mp3")
                 f.writeBytes(audio ?: ByteArray(0))
+                elCount(text.length)
                 main.post { playFile(f, text) }
             } catch (ex: Exception) {
                 say("ElevenLabs masla: " + ex.message)
