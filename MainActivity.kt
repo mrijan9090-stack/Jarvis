@@ -25,7 +25,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
 import android.graphics.Canvas
+import android.provider.MediaStore
 import android.media.MediaPlayer
 import android.graphics.Color
 import android.graphics.Paint
@@ -1392,6 +1396,7 @@ class MainActivity : Activity() {
             13 -> settingsScreen()
             14 -> commandScreen()
             15 -> webScreen()
+            16 -> studioScreen()
             else -> profileScreen()
         })
         for (k in navIcons.indices) {
@@ -1718,6 +1723,7 @@ class MainActivity : Activity() {
         menuRow(root, "AI Core", "Model aur API keys (Groq, OpenAI awaaz, YouTube)", 3)
         menuRow(root, "Soul", "Naam aur persona (biwi, dost, professional)", 9)
         menuRow(root, "Memory", "Jo baatein yaad rakhwani hain", 8)
+        menuRow(root, "Studio", "YouTube comedy script, voiceover, Google Ads copy", 16)
         menuRow(root, "Internet Search", "Net se jawab, website padhna, mausam", 15)
         menuRow(root, "Social Manager", "Telegram, Facebook, Instagram, X, YouTube", 6)
         menuRow(root, "Tasks aur Reminders", "Kaam aur yaad dilane wale", 5)
@@ -1788,6 +1794,162 @@ class MainActivity : Activity() {
         r.addView(res, lp(MATCH, WRAP, 8))
         r.addView(src, lp(MATCH, WRAP, 10))
         root.addView(r, lp(MATCH, WRAP, 16))
+        return scrollOf(root)
+    }
+
+    private var lastScript = ""
+
+    private fun ask(system: String, user: String, maxTok: Int, done: (String) -> Unit) {
+        Thread {
+            val r = try {
+                JvWeb.llm(this, system, user, maxTok)
+            } catch (e: Exception) {
+                "Error: " + e.message
+            }
+            runOnUiThread { done(r) }
+        }.start()
+    }
+
+    private fun copyText(t: String) {
+        val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("jarvis", t))
+        Toast.makeText(this, "Copy ho gaya", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun saveToDownloads(f: java.io.File, name: String): Boolean {
+        if (Build.VERSION.SDK_INT < 29) return false
+        return try {
+            val v = ContentValues()
+            v.put(MediaStore.Downloads.DISPLAY_NAME, name)
+            v.put(MediaStore.Downloads.MIME_TYPE, "audio/wav")
+            v.put(MediaStore.Downloads.RELATIVE_PATH, "Download/JARVIS")
+            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: return false
+            contentResolver.openOutputStream(uri)?.use { it.write(f.readBytes()) }
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun studioScreen(): View {
+        val root = column()
+        val back = label("← Settings", 14f, cyan)
+        back.setPadding(0, 0, 0, dp(8))
+        back.setOnClickListener { show(13) }
+        root.addView(back)
+        root.addView(label("Studio", 26f, Color.WHITE))
+        root.addView(label("Script aur voiceover app banati hai. Video jodna aur upload aap karte hain (YouTube Studio mein).", 12f, dim), lp(WRAP, WRAP, 4))
+
+        // ---- YouTube comedy script ----
+        val c = card()
+        c.addView(label("YouTube comedy script", 14f, Color.WHITE))
+        val topic = EditText(this)
+        topic.hint = "Topic (jaise: bivi ka phone dhoondna)"
+        topic.setTextColor(Color.WHITE)
+        topic.setHintTextColor(Color.GRAY)
+        c.addView(topic)
+        val out = label(lastScript, 13f, Color.WHITE)
+        out.setTextIsSelectable(true)
+        val b1 = btn("Script, title, tags likho", cyan, dark)
+        b1.setOnClickListener {
+            val t = topic.text.toString().trim()
+            if (t.isEmpty()) {
+                Toast.makeText(this, "Pehle topic likho", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            out.text = "लिख रही हूँ..."
+            ask(
+                "Tum ek Hindi comedy YouTube writer ho. Devanagari Hindi mein likho. Format bilkul aisa: " +
+                    "TITLE: ... DESCRIPTION: ... TAGS: ... THUMBNAIL: ... SCRIPT: ... " +
+                    "SCRIPT voiceover ke liye 150 se 200 shabd ka ho: shuru mein hook, beech mein 3 chhote mazaakiya moments, aakhir mein punchline aur subscribe line. " +
+                    "Koi ashleel, nafrat wali baat ya asli logon ka mazaak nahi.",
+                "Topic: " + t, 1400
+            ) { r ->
+                lastScript = r
+                out.text = r
+            }
+        }
+        c.addView(b1)
+        val b2 = btn("Copy", Color.parseColor("#12402f"), Color.WHITE)
+        b2.setOnClickListener { if (lastScript.isNotEmpty()) copyText(lastScript) }
+        c.addView(b2)
+        val b3 = btn("Voiceover banao (Downloads/JARVIS mein save)", cyan, dark)
+        b3.setOnClickListener {
+            if (lastScript.isEmpty()) {
+                Toast.makeText(this, "Pehle script likhwao", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val i = lastScript.indexOf("SCRIPT:")
+            val vo = (if (i >= 0) lastScript.substring(i + 7) else lastScript).trim().take(1200)
+            Toast.makeText(this, "Voiceover ban raha hai...", Toast.LENGTH_LONG).show()
+            Thread {
+                val r = JvGem.synth(this, vo, "khush")
+                runOnUiThread {
+                    val f = r.first
+                    if (f == null) {
+                        Toast.makeText(this, r.second, Toast.LENGTH_LONG).show()
+                    } else {
+                        val ok = saveToDownloads(f, "voiceover_" + System.currentTimeMillis() + ".wav")
+                        Toast.makeText(this, if (ok) "Downloads/JARVIS mein save ho gaya" else "Save nahi hua, par sun lo", Toast.LENGTH_LONG).show()
+                        try {
+                            val mp = MediaPlayer()
+                            mp.setDataSource(f.absolutePath)
+                            mp.setOnCompletionListener { it.release() }
+                            mp.prepare()
+                            mp.start()
+                        } catch (e: Exception) {
+                        }
+                    }
+                }
+            }.start()
+        }
+        c.addView(b3)
+        val b4 = btn("YouTube Studio kholo", Color.parseColor("#12402f"), Color.WHITE)
+        b4.setOnClickListener { openUrl("https://studio.youtube.com", null) }
+        c.addView(b4)
+        c.addView(out, lp(MATCH, WRAP, 12))
+        root.addView(c, lp(MATCH, WRAP, 16))
+
+        // ---- Google Ads copy ----
+        val a = card()
+        a.addView(label("Google Ads copy", 14f, Color.WHITE))
+        val biz = EditText(this)
+        biz.hint = "Business ya product (aur website link)"
+        biz.minLines = 2
+        biz.setTextColor(Color.WHITE)
+        biz.setHintTextColor(Color.GRAY)
+        a.addView(biz)
+        val aout = label("", 13f, Color.WHITE)
+        aout.setTextIsSelectable(true)
+        var lastAd = ""
+        val a1 = btn("Headlines, keywords, budget banao", cyan, dark)
+        a1.setOnClickListener {
+            val t = biz.text.toString().trim()
+            if (t.isEmpty()) {
+                Toast.makeText(this, "Pehle business likho", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            aout.text = "बना रही हूँ..."
+            ask(
+                "Tum Google Ads search campaign expert ho. Neeche diye business ke liye banao: 15 headlines (har ek 30 akshar se kam), " +
+                    "4 descriptions (har ek 90 akshar se kam), 20 keywords (broad, phrase, exact ka mix), 10 negative keywords, " +
+                    "roz ke budget ka sujhav, targeting aur landing page ke 3 sujhav. Saaf headings rakho. Jhooth, bade daave ya guarantee wali baatein Google ki policy ke khilaaf hain, unse bacho.",
+                "Business: " + t, 1500
+            ) { r ->
+                lastAd = r
+                aout.text = r
+            }
+        }
+        a.addView(a1)
+        val a2 = btn("Copy", Color.parseColor("#12402f"), Color.WHITE)
+        a2.setOnClickListener { if (lastAd.isNotEmpty()) copyText(lastAd) }
+        a.addView(a2)
+        val a3 = btn("Google Ads kholo", Color.parseColor("#12402f"), Color.WHITE)
+        a3.setOnClickListener { openUrl("https://ads.google.com", null) }
+        a.addView(a3)
+        a.addView(aout, lp(MATCH, WRAP, 12))
+        a.addView(label("Campaign chalana (Launch dabana) Google Ads mein aap khud karte hain. App sirf copy aur plan tayyar karti hai.", 11f, dim), lp(WRAP, WRAP, 10))
+        root.addView(a, lp(MATCH, WRAP, 16))
         return scrollOf(root)
     }
 
