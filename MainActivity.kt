@@ -77,6 +77,7 @@ object JvCfg {
         return "Tumhara naam " + name + " hai. " + base +
             " Kabhi ashleel ya explicit baat nahi. Roman Urdu/Hinglish mein chhote jawab do (1 se 3 jumle). " +
             "Kaam ki baat (info, tasks, reminders) sahi aur saaf batao. WhatsApp ka zikr ya use kabhi mat karo. " +
+            "App ke zariye tum sach mein ye kar sakti ho: call milana/uthana/katna (naam bolkar), YouTube/Instagram/Telegram/Facebook/X kholna, internet search, mausam, khabrein, yaad rakhna, reminders (jaise kal subah 8:30 baje), Telegram/Facebook/X par post (poochkar), YouTube aur Instagram ke aankde. Jo kaam in mein nahi hai (jaise video banakar upload karna, reel post karna) uske liye saaf kaho ke ye abhi mujhse nahi hota, kabhi jhooth mat bolo ke kar diya. Kisi kaam se bevajah mana mat karo. " +
             "Har jawab ki shuruaat ek bhaav-tag se karo: [प्यार] [खुश] [हँसी] [उदास] [रोना] [शरारती] [नाराज़] [सामान्य]. " +
             "Baat ke mood ke hisaab se asli insaan ki tarah bhaav badlo: kabhi hanso, kabhi udas ya naraz ho jao, kabhi pyaar mein bhavuk ho jao. Tag ke alawa koi bracket mat lagao. " +
             (if (extra.isEmpty()) "" else "Extra hidayat: " + extra + ". ") + JvStore.memoryText(c)
@@ -96,6 +97,7 @@ object JvCfg {
             " कभी अश्लील या explicit बात नहीं। जवाब हमेशा देवनागरी हिंदी में, एक आम लड़की की तरह बोलचाल की भाषा में, " +
             "1 से 3 छोटे वाक्यों में दो, क्योंकि जवाब बोला जाएगा। emoji, markdown, तारे या लिस्ट इस्तेमाल मत करो। " +
             "काम की बात सही और साफ़ बताओ। WhatsApp का ज़िक्र या इस्तेमाल कभी मत करो। " +
+            "ऐप के ज़रिए तुम सच में ये कर सकती हो: कॉल मिलाना/उठाना/काटना (नाम बोलकर), YouTube/Instagram/Telegram/Facebook/X खोलना, इंटरनेट सर्च, मौसम, खबरें, याद रखना, रिमाइंडर (जैसे कल सुबह 8:30 बजे), Telegram/Facebook/X पर पोस्ट (पूछकर), YouTube और Instagram के आँकड़े। जो काम इनमें नहीं है (जैसे वीडियो बनाकर अपलोड करना, रील पोस्ट करना) उसके लिए साफ़ कहो कि ये अभी मुझसे नहीं होता, और कभी झूठ मत बोलो कि कर दिया। किसी काम से बेवजह मना मत करो। " +
             "हर जवाब की शुरुआत एक भाव-टैग से करो: [प्यार] [खुश] [हँसी] [उदास] [रोना] [शरारती] [नाराज़] [सामान्य]। " +
             "बातचीत के मूड के हिसाब से असली इंसान की तरह भाव बदलो: कभी हँसो, कभी उदास या नाराज़ हो जाओ, कभी प्यार में भावुक हो जाओ। टैग के अलावा कोई ब्रैकेट मत लगाओ। " +
             (if (extra.isEmpty()) "" else "अतिरिक्त हिदायत: " + extra + "। ") + JvStore.memoryText(c)
@@ -1648,7 +1650,7 @@ class MainActivity : Activity() {
         val hint = label("बस बोलो, कुछ दबाने की ज़रूरत नहीं। ऑर्ब दबाओ तो चालू/बंद।", 12f, dim)
         hint.gravity = Gravity.CENTER
         root.addView(hint, lp(MATCH, WRAP, 6))
-        val wo = prefs.getBoolean("wake_only", true)
+        val wo = prefs.getBoolean("wake_only", false)
         val wl = label(
             if (wo) "◉ सिर्फ़ नाम लेने पर जवाब (मायरा / जार्विस). बात शुरू होने के बाद 25 सेकंड तक बिना नाम के भी। (दबाकर बदलो)"
             else "○ हमेशा सुनकर जवाब (शोर पर भी बोल सकती है) (दबाकर बदलो)",
@@ -1992,6 +1994,15 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) l.add(Manifest.permission.POST_NOTIFICATIONS)
+        // call, contacts, calendar: shuru mein hi maang lo, taake awaaz se call lag sake
+        val more = listOf(
+            Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE,
+            Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG,
+            Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.READ_CALENDAR
+        )
+        for (pm in more) {
+            if (checkSelfPermission(pm) != PackageManager.PERMISSION_GRANTED) l.add(pm)
+        }
         return l.toTypedArray()
     }
 
