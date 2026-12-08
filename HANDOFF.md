@@ -1,0 +1,30 @@
+# JARVIS / MYRA app - handoff (naye chat ke liye)
+
+## Project
+- Android voice assistant, programmatic UI (koi XML nahi), Kotlin. Repo: mrijan9090-stack/Jarvis (GitHub), build GitHub Actions se, APK Releases se install.
+- Root files: MainActivity.kt, VoiceService.kt, AndroidManifest.xml, app.build.gradle.kts, icon.png, debug.keystore, .github/workflows/main.yml
+- main.yml build ke waqt files app/ mein move karta hai, manifest mein permissions/service/receiver patch karta hai, fixed debug.keystore lagata hai (update purani app ke upar install hoti hai).
+
+## User ki sakht hidayat
+- Reply Roman Urdu mein. Bar bar install nahi, bataiye kaunsa hissa badalna hai.
+- WhatsApp ko kabhi nahi chhuna/kholna. Phone ki gallery ko nahi chhuna.
+- Paid voice nahi, free natural ladki ki awaaz (cute, khush). Kisi asli insaan ki awaaz clone nahi karni.
+
+## Kya bana hai
+- Home (hara particles orb, pills Memory/Chat/Soul/Settings, news brief, system log), Chat, Voice, History, Settings.
+- Hamesha sunna (AudioRecord + Groq Whisper), Groq LLM (openai/gpt-oss-120b; llama models band), echo filter, "chup" command, wake-only toggle.
+- Awaaz chain: Gemini 3.8 TTS (Interactions API, style + <laugh>/<sob> tags) -> ElevenLabs -> OpenAI -> phone TTS. Bhaav tags [pyar][khush][hansi][udaas][rona][shararati][naraz].
+- Calls: naam bolkar call, uthana, katna, aane wali call ka naam bolna (contacts Hindi/Roman fuzzy match).
+- Social Manager: Telegram, Facebook Page, Instagram (photo), X post, YouTube stats (OAuth device flow), Instagram followers.
+- Internet search (DuckDuckGo+Wikipedia+News -> Groq jawab), webpage summary, mausam (Open-Meteo), memory, soul/persona, tasks, reminders (awaaz se: "kal subah 8:30 baje ... yaad dilao").
+
+## Abhi NAHI bana (user chahta hai)
+- "Subah 8:30 par comedy script + voiceover ke saath YouTube par video upload": script (LLM) aur voiceover (Gemini TTS) ban sakte hain; video file banana (MediaCodec/MediaMuxer, ~250 lines) aur YouTube upload (OAuth scope youtube, videos.insert resumable) baqi hai. NOTE: unverified API project se upload hui videos private lagti hain jab tak Google audit na ho.
+- Instagram Reels/video post: Graph API ko public video URL chahiye, abhi nahi.
+- Google Ads chalana: developer token approval chahiye, nahi ho sakta.
+
+## Pichle masle jo theek kiye
+- Groq 404 (purane llama models band) -> sirf gpt-oss-120b/20b.
+- Awaaz mein style line bol deti thi -> naya Gemini API.
+- Baar baar bolna -> echo filter, playing flag, name-wake option.
+- "channel + video" par sirf subscribers batata tha -> ab sirf stats words par.
