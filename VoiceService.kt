@@ -235,7 +235,8 @@ object JvGem {
         var lastErr = "Gemini se awaaz nahi mili"
         try {
             // 1) naya Interactions API (Gemini 3.8 TTS): style alag, text sirf bolne wala
-            for (m in listOf("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")) {
+            val skip1 = System.currentTimeMillis() < p.getLong("gem_skip1", 0L)
+            for (m in (if (skip1) emptyList<String>() else listOf("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"))) {
                 val ann = JSONObject().put("type", "speech_metadata").put("style", JvEmo.gemStyle(e))
                 val item = JSONObject().put("type", "text").put("text", JvEmo.gemTag(e) + text)
                     .put("annotations", JSONArray().put(ann))
@@ -268,6 +269,7 @@ object JvGem {
                     if (r.first == 429) return Pair(null, lastErr)
                 }
             }
+            if (!skip1) p.edit().putLong("gem_skip1", System.currentTimeMillis() + 3600000L).apply()
             // 2) purane models (generateContent)
             for (m in listOf("gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts")) {
                 val part = JSONObject().put("text", JvEmo.gemLegacy(e) + text)
@@ -1154,7 +1156,7 @@ object JvWeb {
         return out
     }
 
-    fun llm(c: Context, system: String, user: String): String {
+    fun llm(c: Context, system: String, user: String, maxTok: Int = 300): String {
         val p = c.getSharedPreferences("jv", Context.MODE_PRIVATE)
         val key = p.getString("key", "") ?: ""
         if (key.length < 20) return "बेबी, पहले API key डालो।"
@@ -1162,7 +1164,7 @@ object JvWeb {
         val msgs = JSONArray()
         msgs.put(JSONObject().put("role", "system").put("content", system))
         msgs.put(JSONObject().put("role", "user").put("content", user))
-        val body = JSONObject().put("model", mdl).put("messages", msgs).put("max_tokens", 300).put("temperature", 0.5)
+        val body = JSONObject().put("model", mdl).put("messages", msgs).put("max_tokens", maxTok).put("temperature", 0.5)
         if (mdl.contains("gpt-oss")) body.put("reasoning_effort", "low")
         val conn = URL("https://api.groq.com/openai/v1/chat/completions").openConnection() as HttpURLConnection
         conn.requestMethod = "POST"
@@ -1502,7 +1504,7 @@ class VoiceService : Service() {
                 } else {
                     silent++
                 }
-                if (silent >= 40 || out.size() > 16000 * 2 * 15) {
+                if (silent >= 28 || out.size() > 16000 * 2 * 15) {
                     inSpeech = false
                     val bytes = out.toByteArray()
                     out.reset()
@@ -1714,7 +1716,7 @@ class VoiceService : Service() {
                 val body = JSONObject()
                     .put("model", mdl)
                     .put("messages", msgs)
-                    .put("max_tokens", 250)
+                    .put("max_tokens", 160)
                     .put("temperature", 0.8)
                 if (mdl.contains("gpt-oss")) body.put("reasoning_effort", "low")
                 val conn = URL("https://api.groq.com/openai/v1/chat/completions").openConnection() as HttpURLConnection
@@ -1824,9 +1826,7 @@ class VoiceService : Service() {
             val r = JvGem.synth(this, text, e)
             val f = r.first
             if (f == null) {
-                if (r.second.contains("429")) {
-                    gemBadUntil = System.currentTimeMillis() + 10 * 60 * 1000L
-                }
+                gemBadUntil = System.currentTimeMillis() + (if (r.second.contains("429")) 10 else 5) * 60 * 1000L
                 say(r.second)
                 main.post { route(text, e, false) }
             } else {
