@@ -28,3 +28,7 @@
 - Awaaz mein style line bol deti thi -> naya Gemini API.
 - Baar baar bolna -> echo filter, playing flag, name-wake option.
 - "channel + video" par sirf subscribers batata tha -> ab sirf stats words par.
+
+## Naya (Studio)
+- Settings -> Studio: comedy script/title/tags (Groq), voiceover (Gemini TTS, Downloads/JARVIS mein save), Google Ads copy (headlines/keywords/budget). Upload aur campaign launch user khud karta hai.
+- Google Ads API direct: developer token 9 Sep 2026 ko band; ab access Cloud project par (Explorer access). OAuth 'adwords' ke liye browser wala login chahiye (device flow mein confirm nahi). Abhi nahi bana.
