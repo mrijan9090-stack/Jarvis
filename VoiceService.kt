@@ -2,6 +2,7 @@ package com.jarvis.app
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -43,6 +44,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -233,8 +235,7 @@ object JvGem {
         var lastErr = "Gemini se awaaz nahi mili"
         try {
             // 1) naya Interactions API (Gemini 3.8 TTS): style alag, text sirf bolne wala
-            // lite pehle, taake flash ki free limit bachi rahe
-            for (m in listOf("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts")) {
+            for (m in listOf("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")) {
                 val ann = JSONObject().put("type", "speech_metadata").put("style", JvEmo.gemStyle(e))
                 val item = JSONObject().put("type", "text").put("text", JvEmo.gemTag(e) + text)
                     .put("annotations", JSONArray().put(ann))
@@ -263,8 +264,8 @@ object JvGem {
                     }
                     lastErr = "Gemini " + m + ": jawab mein awaaz nahi thi"
                 } else {
-                    // 429 par rukte nahi, agla model try karte hain
                     lastErr = "Gemini " + m + " error " + r.first + ": " + r.second.take(100)
+                    if (r.first == 429) return Pair(null, lastErr)
                 }
             }
             // 2) purane models (generateContent)
@@ -286,6 +287,7 @@ object JvGem {
                     return Pair(save(c, android.util.Base64.decode(id.getString("data"), android.util.Base64.DEFAULT), rate), "")
                 }
                 lastErr = "Gemini " + m + " error " + r.first + ": " + r.second.take(100)
+                if (r.first == 429) return Pair(null, lastErr)
             }
             return Pair(null, lastErr)
         } catch (ex: Exception) {
@@ -322,6 +324,52 @@ object JvVoice {
             if (v != null) t.setVoice(v)
         } catch (e: Exception) {
         }
+    }
+}
+
+object JvRemind {
+    fun add(c: Context, text: String, at: Long) {
+        val id = (at % 1000000000L).toInt()
+        val i = Intent(c, ReminderReceiver::class.java)
+        i.putExtra("text", text)
+        val pi = PendingIntent.getBroadcast(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        val arr = JvStore.load(c, "reminders")
+        arr.put(JSONObject().put("text", text).put("at", at))
+        JvStore.save(c, "reminders", arr)
+    }
+
+    // "10 minute baad", "kal subah 8:30 baje", "shaam 6 baje" -> samay (millis)
+    fun parseTime(raw: String): Long? {
+        val t = raw.lowercase(Locale.getDefault())
+        val now = Calendar.getInstance()
+        val mn = Regex("(\\d+)\\s*(मिनट|minute|min)").find(t)
+        if (mn != null) return now.timeInMillis + mn.groupValues[1].toLong() * 60000L
+        val hr = Regex("(\\d+)\\s*(घंटे|घण्टे|ghante|hour)").find(t)
+        if (hr != null) return now.timeInMillis + hr.groupValues[1].toLong() * 3600000L
+        var h: Int
+        var m = 0
+        val clock = Regex("(\\d{1,2})[:.](\\d{2})").find(t)
+        if (clock != null) {
+            h = clock.groupValues[1].toInt()
+            m = clock.groupValues[2].toInt()
+        } else {
+            val one = Regex("(\\d{1,2})\\s*(बजे|baje|am|pm)").find(t) ?: return null
+            h = one.groupValues[1].toInt()
+        }
+        if (h > 23 || m > 59) return null
+        val pm = t.contains("शाम") || t.contains("रात") || t.contains("evening") || t.contains("night") || t.contains("pm")
+        if (pm && h < 12) h += 12
+        if ((t.contains("दोपहर") || t.contains("afternoon")) && h in 1..6) h += 12
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, h)
+        cal.set(Calendar.MINUTE, m)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        if (t.contains("कल") || t.contains("kal") || t.contains("tomorrow")) cal.add(Calendar.DAY_OF_YEAR, 1)
+        else if (cal.timeInMillis <= now.timeInMillis) cal.add(Calendar.DAY_OF_YEAR, 1)
+        return cal.timeInMillis
     }
 }
 
@@ -418,9 +466,71 @@ object JvActions {
             cur.use {
                 if (it.moveToFirst()) return Pair(it.getString(0), it.getString(1))
             }
+            // naam Hindi mein bola, contact Roman mein (ya ulta): awaaz ke dhaanche se milao
+            val all = c.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NUMBER
+                ),
+                null, null, null
+            ) ?: return null
+            val q = skel(name)
+            if (q.length < 2) {
+                all.close()
+                return null
+            }
+            var best: Pair<String, String>? = null
+            var bestScore = 0
+            all.use {
+                var n = 0
+                while (it.moveToNext() && n < 3000) {
+                    n++
+                    val nm = it.getString(0) ?: continue
+                    val sk = skel(nm)
+                    if (sk.isEmpty()) continue
+                    val score = if (sk == q) 100 else if (sk.contains(q) || q.contains(sk)) 50 + Math.min(sk.length, q.length) else 0
+                    if (score > bestScore) {
+                        bestScore = score
+                        best = Pair(nm, it.getString(1))
+                    }
+                }
+            }
+            if (bestScore > 0) return best
         } catch (e: Exception) {
         }
         return null
+    }
+
+    // Hindi/Roman naam ko ek jaisi "consonant skeleton" mein badalna (Arif / आरिफ़ -> rf)
+    private fun skel(s: String): String {
+        val m = mapOf(
+            'क' to "k", 'ख' to "k", 'ग' to "g", 'घ' to "g", 'च' to "c", 'छ' to "c", 'ज' to "j", 'झ' to "j",
+            'ट' to "t", 'ठ' to "t", 'ड' to "d", 'ढ' to "d", 'ण' to "n", 'त' to "t", 'थ' to "t", 'द' to "d",
+            'ध' to "d", 'न' to "n", 'प' to "p", 'फ' to "f", 'ब' to "b", 'भ' to "b", 'म' to "m", 'य' to "y",
+            'र' to "r", 'ल' to "l", 'व' to "v", 'श' to "s", 'ष' to "s", 'स' to "s", 'ह' to "h"
+        )
+        val sb = StringBuilder()
+        for (ch in s.lowercase(Locale.getDefault())) {
+            val x: String = when {
+                m.containsKey(ch) -> m[ch] ?: ""
+                ch in 'a'..'z' -> {
+                    when (ch) {
+                        'a', 'e', 'i', 'o', 'u', 'h', 'y' -> ""
+                        'z' -> "j"
+                        'w' -> "v"
+                        'q' -> "k"
+                        'x' -> "ks"
+                        else -> ch.toString()
+                    }
+                }
+                else -> ""
+            }
+            for (cc in x) {
+                if (sb.isEmpty() || sb[sb.length - 1] != cc) sb.append(cc)
+            }
+        }
+        return sb.toString().replace("c", "k")
     }
 
     fun contactName(c: Context, number: String): String? {
@@ -437,16 +547,19 @@ object JvActions {
     }
 
     // ---------- calls ----------
-    private fun placeCall(c: Context, num: String) {
+    // sidhi call lagi to true, warna dialer khola gaya to false
+    private fun placeCall(c: Context, num: String): Boolean {
         if (!hasPerm(c, Manifest.permission.CALL_PHONE)) {
             launch(c, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(num))))
-            return
+            return false
         }
-        try {
+        return try {
             val tm = c.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
             tm.placeCall(Uri.fromParts("tel", num, null), Bundle())
+            true
         } catch (e: Exception) {
             launch(c, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(num))))
+            false
         }
     }
 
@@ -492,8 +605,9 @@ object JvActions {
 
     // ---------- YouTube channel stats (YouTube Data API key chahiye) ----------
     fun isChannelQuery(t: String): Boolean =
-        has(t, listOf("चैनल", "channel")) &&
-            has(t, listOf("सब्सक्राइबर", "subscriber", "व्यू", "view", "स्टैट", "stat", "कितने", "kitne", "वीडियो", "video"))
+        has(t, listOf("चैनल", "channel", "यूट्यूब", "youtube")) &&
+            has(t, listOf("सब्सक्राइबर", "subscriber", "व्यू", "views", "स्टैट", "stat", "कितने", "kitne", "कितनी")) &&
+            !has(t, listOf("अपलोड", "upload", "बना", "create", "डाल", "पोस्ट", "post", "शेड्यूल", "schedule"))
 
     fun channelStats(c: Context, cb: (String) -> Unit) {
         val p = c.getSharedPreferences("jv", Context.MODE_PRIVATE)
@@ -573,6 +687,20 @@ object JvActions {
     fun asyncHandle(c: Context, raw: String, cb: (String, String) -> Unit): Boolean {
         val t = raw.lowercase(Locale.getDefault())
         if (has(t, WA)) return false
+        if (has(t, listOf("इंस्टाग्राम", "instagram", "इंस्टा")) &&
+            has(t, listOf("फॉलोअर", "फालोअर", "follower", "कितने", "kitne", "स्टैट", "stat")) &&
+            !has(t, listOf("पोस्ट", "post", "अपलोड", "upload"))
+        ) {
+            Thread {
+                val r = try {
+                    JvSocial.igStats(c)
+                } catch (e: Exception) {
+                    "बेबी, इंस्टाग्राम से जुड़ने में गड़बड़ है।"
+                }
+                Handler(Looper.getMainLooper()).post { cb(r, "") }
+            }.start()
+            return true
+        }
         if (has(t, listOf("मौसम", "mausam", "weather", "तापमान", "temperature"))) {
             JvWeb.weather(c, raw) { cb(it, "") }
             return true
@@ -625,6 +753,14 @@ object JvActions {
         if (has(t, listOf("टाइम क्या", "समय क्या", "कितने बजे", "kitne baje", "what time", "आज की तारीख", "तारीख क्या", "आज कौन सा दिन"))) {
             val f = SimpleDateFormat("hh:mm a, EEEE, d MMMM yyyy", Locale("hi", "IN"))
             return "जान, अभी " + f.format(Date()) + " हुआ है।"
+        }
+
+        if (has(t, listOf("याद दिला", "yaad dila", "reminder", "रिमाइंडर", "अलार्म", "alarm"))) {
+            val at = JvRemind.parseTime(raw)
+            if (at == null) return "किस समय याद दिलाऊँ जान? जैसे: कल सुबह 8:30 बजे।"
+            JvRemind.add(c, raw.trim(), at)
+            val f = SimpleDateFormat("EEEE d MMMM, hh:mm a", Locale("hi", "IN"))
+            return "ठीक है जान, " + f.format(Date(at)) + " पर याद दिला दूँगी।"
         }
 
         val verbOpen = has(t, OPEN)
@@ -693,13 +829,13 @@ object JvActions {
             if (name.isEmpty()) return "किसे कॉल करूँ बेबी?"
             val digits = name.filter { it.isDigit() }
             if (digits.length >= 6 && digits.length >= name.replace(" ", "").length - 2) {
-                placeCall(c, digits)
-                return "ठीक है बेबी, नंबर मिला रही हूँ।"
+                return if (placeCall(c, digits)) "ठीक है बेबी, नंबर मिला रही हूँ।"
+                else "बेबी, कॉल की इजाज़त नहीं है, इसलिए डायलर खोल दिया है। हरा बटन दबा दो।"
             }
             val found = lookup(c, name)
             if (found != null) {
-                placeCall(c, found.second)
-                return "ठीक है बेबी, " + found.first + " को कॉल लगा रही हूँ।"
+                return if (placeCall(c, found.second)) "ठीक है बेबी, " + found.first + " को कॉल लगा रही हूँ।"
+                else "बेबी, कॉल की इजाज़त नहीं है, इसलिए " + found.first + " का नंबर डायलर में खोल दिया है। हरा बटन दबा दो।"
             }
             return if (!hasPerm(c, Manifest.permission.READ_CONTACTS))
                 "बेबी, कॉन्टैक्ट्स की इजाज़त दो, Profile में कॉल सेक्शन में।"
@@ -803,6 +939,16 @@ object JvSocial {
         val r = http("POST", url, mapOf("Authorization" to auth, "Content-Type" to "application/json"),
             JSONObject().put("text", text).toString().toByteArray())
         return if (r.first in 200..299) "X पर ट्वीट कर दिया।" else "X ने मना किया (" + r.first + "): " + r.second.take(120)
+    }
+
+    fun igStats(c: Context): String {
+        val user = g(c, "ig_user")
+        val tok = g(c, "ig_token")
+        if (user.isEmpty() || tok.isEmpty()) return "पहले Social Manager में इंस्टाग्राम की user ID और token डालो।"
+        val r = http("GET", "https://graph.facebook.com/" + user + "?fields=username,followers_count,media_count&access_token=" + enc(tok), HashMap(), null)
+        if (r.first !in 200..299) return "इंस्टाग्राम ने मना किया (" + r.first + ")। token चेक करो।"
+        val j = JSONObject(r.second)
+        return "बेबी, इंस्टाग्राम " + j.optString("username") + " पर " + j.optInt("followers_count") + " फॉलोअर्स और " + j.optInt("media_count") + " पोस्ट हैं।"
     }
 
     fun post(c: Context, platform: String, text: String, cb: (String) -> Unit) {
@@ -1152,6 +1298,8 @@ class VoiceService : Service() {
     @Volatile private var emo = "normal"
     @Volatile private var lastSpoken = ""
     @Volatile private var lastActive = 0L
+    @Volatile private var playing = false
+    @Volatile private var turn = 0
     private var v3Bad = false
     private var gemBadUntil = 0L
     private val history = JSONArray()
@@ -1207,7 +1355,9 @@ class VoiceService : Service() {
             if (st == TextToSpeech.SUCCESS) {
                 ttsReady = true
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(id: String?) {}
+                    override fun onStart(id: String?) {
+                        playing = true
+                    }
                     override fun onDone(id: String?) {
                         main.post { finishSpeak() }
                     }
@@ -1256,11 +1406,11 @@ class VoiceService : Service() {
 
     private fun resume() {
         busy = false
-        ignoreUntil = System.currentTimeMillis() + 500L
     }
 
     private fun finishSpeak() {
         speaking = false
+        playing = false
         resume()
         ignoreUntil = System.currentTimeMillis() + 1300L
         lastActive = System.currentTimeMillis()
@@ -1322,7 +1472,7 @@ class VoiceService : Service() {
                 sum += v * v
             }
             val rms = Math.sqrt(sum / n)
-            if (speaking || busy || System.currentTimeMillis() < ignoreUntil) {
+            if (playing || System.currentTimeMillis() < ignoreUntil) {
                 inSpeech = false
                 out.reset()
                 pre.clear()
@@ -1358,8 +1508,8 @@ class VoiceService : Service() {
                     out.reset()
                     pre.clear()
                     if (voiced >= 20) {
-                        busy = true
-                        Thread { transcribeAndHandle(bytes) }.start()
+                        val my = ++turn
+                        Thread { transcribeAndHandle(bytes, my) }.start()
                     }
                     voiced = 0
                     silent = 0
@@ -1441,7 +1591,7 @@ class VoiceService : Service() {
         return l == "thank you" || l == "thanks for watching" || l == "you" || l == "bye" || l == "ok" || l == "okay" || l == "hmm"
     }
 
-    private fun transcribeAndHandle(pcm: ByteArray) {
+    private fun transcribeAndHandle(pcm: ByteArray, my: Int) {
         val key = prefs.getString("key", "") ?: ""
         if (key.length < 20) {
             main.post { speak("बेबी, पहले ऐप में API key डालो।") }
@@ -1465,11 +1615,12 @@ class VoiceService : Service() {
             main.post { resume() }
             return
         }
-        main.post { handle(text) }
+        main.post { if (my == turn) handle(text) else resume() }
     }
 
     // ---------- samajhna ----------
     private fun handle(t: String) {
+        val myTurn = turn
         val low = t.lowercase(Locale.getDefault())
         if (echoLike(t)) {
             resume()
@@ -1478,7 +1629,7 @@ class VoiceService : Service() {
         val cc = JvActions.callControl(this, low)
         val addressed = wakeRx().containsMatchIn(low)
         val chatting = System.currentTimeMillis() - lastActive < 25000L
-        val wakeOnly = prefs.getBoolean("wake_only", true)
+        val wakeOnly = prefs.getBoolean("wake_only", false)
         if (cc == null && pending == null && wakeOnly && !chatting && !addressed) {
             resume()
             return
@@ -1531,11 +1682,15 @@ class VoiceService : Service() {
             return
         }
         val started = JvActions.asyncHandle(this, t) { a, _ ->
-            val pe = JvEmo.parse(a)
-            JvStore.hist(this, "ai", pe.second)
-            say("JARVIS: " + pe.second)
-            emo = pe.first
-            speak(pe.second)
+            if (myTurn == turn) {
+                val pe = JvEmo.parse(a)
+                JvStore.hist(this, "ai", pe.second)
+                say("JARVIS: " + pe.second)
+                emo = pe.first
+                speak(pe.second)
+            } else {
+                resume()
+            }
         }
         if (started) {
             say("इंटरनेट पर देख रही हूँ...")
@@ -1550,6 +1705,7 @@ class VoiceService : Service() {
         while (history.length() > 12) history.remove(0)
         val snap = JSONArray(history.toString())
         val mdl = JvCfg.model
+        val myTurn = turn
         Thread {
             try {
                 val msgs = JSONArray()
@@ -1579,6 +1735,10 @@ class VoiceService : Service() {
                     if (reply.isEmpty()) reply = "हम्म, मुझे समझ नहीं आया जान, फिर से बोलो ना।"
                     val r = reply
                     main.post {
+                        if (myTurn != turn) {
+                            resume()
+                            return@post
+                        }
                         val pe = JvEmo.parse(r)
                         history.put(JSONObject().put("role", "assistant").put("content", pe.second))
                         JvStore.hist(this, "ai", pe.second)
@@ -1804,6 +1964,7 @@ class VoiceService : Service() {
                 true
             }
             mp.prepare()
+            playing = true
             mp.start()
             player = mp
         } catch (e: Exception) {
