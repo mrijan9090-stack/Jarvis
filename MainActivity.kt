@@ -767,8 +767,25 @@ class MainActivity : Activity() {
         return c
     }
 
+    private var pendingYtVideo: Uri? = null
     private var resultView: TextView? = null
     private var pendingChat: Pair<String, String>? = null
+
+    private fun pickYoutubeVideo() {
+        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "video/mp4"
+        }
+        startActivityForResult(pick, 240)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 240 && resultCode == Activity.RESULT_OK) {
+            pendingYtVideo = data?.data
+            Toast.makeText(this, if (pendingYtVideo != null) "Video select ho gayi. Upload button dabao." else "Video select nahi hui.", Toast.LENGTH_LONG).show()
+        }
+    }
 
     private fun socialScreen(): View {
         val root = column()
@@ -830,6 +847,23 @@ class MainActivity : Activity() {
         c.addView(b2)
         c.addView(b3)
         c.addView(b4)
+
+        val reelUrl = EditText(this).apply { hint = "Instagram Reel ka public HTTPS video URL"; setSingleLine(true); setTextColor(Color.WHITE); setHintTextColor(Color.GRAY) }
+        val reelBtn = btn("Instagram Reel publish karo", cyan, dark)
+        reelBtn.setOnClickListener {
+            val url = reelUrl.text.toString().trim()
+            val caption = msg.text.toString().trim()
+            if (url.isEmpty()) { res.text = "Public HTTPS video URL daalo."; return@setOnClickListener }
+            res.text = "Instagram Reel process ho rahi hai..."
+            Thread {
+                val result = try { JvSocial.instagramReel(this, url, caption) }
+                    catch (e: Exception) { "Reel error: " + e.message }
+                runOnUiThread { res.text = result }
+            }.start()
+        }
+        c.addView(reelUrl)
+        c.addView(reelBtn)
+
         c.addView(res, lp(MATCH, WRAP, 10))
         root.addView(c, lp(MATCH, WRAP, 16))
 
@@ -851,6 +885,28 @@ class MainActivity : Activity() {
         }
         yc.addView(yb1)
         yc.addView(yb2)
+
+        yc.addView(label("YouTube video upload (selected MP4)", 13f, cyan), lp(WRAP, WRAP, 14))
+        val ytTitle = EditText(this).apply { hint = "Video title"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY) }
+        val ytDesc = EditText(this).apply { hint = "Video description (optional)"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); minLines = 2 }
+        val pickVideo = btn("Phone se MP4 select karo", Color.parseColor("#12402f"), Color.WHITE)
+        pickVideo.setOnClickListener { pickYoutubeVideo() }
+        val uploadVideo = btn("Selected video YouTube par upload karo (PRIVATE)", cyan, dark)
+        uploadVideo.setOnClickListener {
+            val uri = pendingYtVideo
+            if (uri == null || ytTitle.text.toString().trim().isEmpty()) {
+                res.text = "Pehle MP4 select karo aur title likho."
+                return@setOnClickListener
+            }
+            res.text = "YouTube upload shuru ho raha hai..."
+            Thread {
+                val result = try { JvSocial.ytUpload(this, uri, ytTitle.text.toString().trim(), ytDesc.text.toString()) }
+                    catch (e: Exception) { "Upload error: " + e.message }
+                runOnUiThread { res.text = result }
+            }.start()
+        }
+        yc.addView(ytTitle); yc.addView(ytDesc); yc.addView(pickVideo); yc.addView(uploadVideo)
+
         keyRow(yc, "Google client ID", "g_cid", "xxxx.apps.googleusercontent.com")
         keyRow(yc, "Google client secret", "g_secret", "GOCSPX-...")
         root.addView(yc, lp(MATCH, WRAP, 16))
