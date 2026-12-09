@@ -845,6 +845,17 @@ object JvSocial {
         return if (r.first in 200..299) "फेसबुक पेज पर पोस्ट कर दिया।" else "फेसबुक ने मना किया (" + r.first + "): " + r.second.take(120)
     }
 
+    fun facebookVideo(c: Context, videoUrl: String, caption: String): String {
+        val page = g(c, "fb_page")
+        val tok = g(c, "fb_token")
+        if (page.isEmpty() || tok.isEmpty()) return "Pehle Social Manager mein Facebook Page ID aur Page token save karo."
+        if (!videoUrl.startsWith("https://")) return "Facebook video ke liye public HTTPS video URL zaroori hai."
+        val r = http("POST", "https://graph.facebook.com/" + page + "/videos", FORM,
+            form(mapOf("file_url" to videoUrl, "description" to caption, "access_token" to tok)))
+        return if (r.first in 200..299) "Facebook Page video upload request successful. Page par status check karo."
+            else "Facebook video upload nahi hui (" + r.first + "): " + r.second.take(180)
+    }
+
     fun instagram(c: Context, imageUrl: String, caption: String): String {
         val user = g(c, "ig_user")
         val tok = g(c, "ig_token")
