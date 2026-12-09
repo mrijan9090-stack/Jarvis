@@ -1681,15 +1681,15 @@ class VoiceService : Service() {
     private fun handle(t: String) {
         val myTurn = turn
         val low = t.lowercase(Locale.getDefault())
+        if (echoLike(t)) {
+            resume()
+            return
+        }
         val callReply = JvActions.callControl(this, low)
         if (callReply != null) {
             say("Tum: " + t)
             JvStore.hist(this, "me", t)
             speak(callReply)
-            return
-        }
-        if (echoLike(t)) {
-            resume()
             return
         }
         val addressed = wakeRx().containsMatchIn(low)
@@ -1705,10 +1705,10 @@ class VoiceService : Service() {
         if (pp != null) {
             pending = null
             if (JvActions.isYes(low)) {
-                speak("ठीक है जान, भेज रही हूँ।")
+                speak("ठीक है, भेज रही हूँ।")
                 JvSocial.post(this, pp.first, pp.second) { speak(it) }
             } else {
-                speak("ठीक है जान, रहने देते हैं।")
+                speak("ठीक है, रहने देते हैं।")
             }
             return
         }
@@ -1729,7 +1729,7 @@ class VoiceService : Service() {
         val post = JvActions.parsePost(t)
         if (post != null) {
             pending = post
-            speak("जान, " + JvSocial.label(post.first) + " पर यह डालूँ? " + post.second + "। हाँ बोलो तो भेज दूँ।")
+            speak("" + JvSocial.label(post.first) + " पर यह डालूँ? " + post.second + "। हाँ बोलो तो भेज दूँ।")
             return
         }
         if (JvActions.isChannelQuery(low)) {
