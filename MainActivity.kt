@@ -708,7 +708,6 @@ class MainActivity : Activity() {
                 Manifest.permission.READ_CONTACTS,
                 Manifest.permission.CALL_PHONE,
                 Manifest.permission.READ_PHONE_STATE,
-                Manifest.permission.READ_CALL_LOG,
                 Manifest.permission.ANSWER_PHONE_CALLS,
                 Manifest.permission.READ_CALENDAR
             ), 2)
@@ -2159,7 +2158,7 @@ class MainActivity : Activity() {
         // call, contacts, calendar: shuru mein hi maang lo, taake awaaz se call lag sake
         val more = listOf(
             Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE,
-            Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG,
+            Manifest.permission.READ_PHONE_STATE,
             Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.READ_CALENDAR
         )
         for (pm in more) {
