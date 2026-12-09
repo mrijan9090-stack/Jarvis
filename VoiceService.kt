@@ -566,7 +566,7 @@ object JvActions {
                 val r = try {
                     JvSocial.ytSummary(c, true)
                 } catch (e: Exception) {
-                    "बेबी, YouTube से जुड़ने में गड़बड़ है।"
+                    "YouTube से जुड़ने में गड़बड़ है।"
                 }
                 Handler(Looper.getMainLooper()).post { cb(r) }
             }.start()
@@ -575,7 +575,7 @@ object JvActions {
         val key = p.getString("yt_key", "") ?: ""
         var ch = (p.getString("yt_channel", "") ?: "").trim()
         if (key.length < 20 || ch.isEmpty()) {
-            cb("बेबी, पहले AI Core में YouTube API key और चैनल का नाम डालो।")
+            cb("पहले AI Core में YouTube API key और चैनल का नाम डालो।")
             return
         }
         Thread {
@@ -591,17 +591,17 @@ object JvActions {
                 val txt = stream.bufferedReader().use { it.readText() }
                 if (code in 200..299) {
                     val items = JSONObject(txt).optJSONArray("items")
-                    if (items == null || items.length() == 0) "बेबी, यह चैनल नहीं मिला। नाम चेक करो।"
+                    if (items == null || items.length() == 0) "यह चैनल नहीं मिला। नाम चेक करो।"
                     else {
                         val o = items.getJSONObject(0)
                         val title = o.getJSONObject("snippet").optString("title")
                         val st = o.getJSONObject("statistics")
-                        "बेबी, " + title + " के " + st.optString("subscriberCount", "?") + " सब्सक्राइबर, " +
+                        "" + title + " के " + st.optString("subscriberCount", "?") + " सब्सक्राइबर, " +
                             st.optString("viewCount", "?") + " व्यूज़ और " + st.optString("videoCount", "?") + " वीडियो हैं।"
                     }
-                } else "बेबी, YouTube API ने मना कर दिया (" + code + "), key चेक करो।"
+                } else "YouTube API ने मना कर दिया (" + code + "), key चेक करो।"
             } catch (e: Exception) {
-                "बेबी, नेट में कुछ गड़बड़ है।"
+                "नेट में कुछ गड़बड़ है।"
             }
             Handler(Looper.getMainLooper()).post { cb(reply) }
         }.start()
@@ -645,7 +645,7 @@ object JvActions {
                 val r = try {
                     JvSocial.igStats(c)
                 } catch (e: Exception) {
-                    "बेबी, इंस्टाग्राम से जुड़ने में गड़बड़ है।"
+                    "इंस्टाग्राम से जुड़ने में गड़बड़ है।"
                 }
                 Handler(Looper.getMainLooper()).post { cb(r, "") }
             }.start()
@@ -683,7 +683,7 @@ object JvActions {
     fun handle(c: Context, raw: String): String? {
         val t = raw.lowercase(Locale.getDefault())
 
-        if (has(t, WA)) return "बेबी, मैं WhatsApp को हाथ नहीं लगाऊँगी, तुमने मना किया है।"
+        if (has(t, WA)) return "मैं WhatsApp को हाथ नहीं लगाऊँगी, तुमने मना किया है।"
 
         val cc = callControl(c, t)
         if (cc != null) return cc
@@ -727,7 +727,7 @@ object JvActions {
         for (s in sites) {
             if (verbOpen && has(t, s.first)) {
                 openApp(c, s.second, null)
-                return "ठीक है बेबी, " + s.third + " खोल रही हूँ।"
+                return "ठीक है " + s.third + " खोल रही हूँ।"
             }
         }
 
@@ -738,7 +738,7 @@ object JvActions {
             val q = strip(t, yt + searchW)
             return if (q.isEmpty()) {
                 openApp(c, "https://www.youtube.com", "com.google.android.youtube")
-                "ठीक है बेबी, यूट्यूब खोल रही हूँ।"
+                "ठीक है यूट्यूब खोल रही हूँ।"
             } else {
                 youtube(c, q)
                 "यूट्यूब पर " + q + " ढूँढ रही हूँ।"
@@ -768,7 +768,7 @@ object JvActions {
             for (a in apps) {
                 if (has(t, a.first)) {
                     openApp(c, a.second, a.third)
-                    return "ठीक है बेबी, खोल रही हूँ।"
+                    return "ठीक है खोल रही हूँ।"
                 }
             }
         }
@@ -776,7 +776,7 @@ object JvActions {
         // call karna
         if (has(t, CALLW) && has(t, listOf("को", "ko", "लगा", "lagao", "karo", "करो", "kar", "dial", "मिला", "milao"))) {
             val name = strip(t, CALLW + listOf("dial", "मिलाओ", "milao", "मिला"))
-            if (name.isEmpty()) return "किसे कॉल करूँ बेबी?"
+            if (name.isEmpty()) return "किसे कॉल करूँ?"
             val digits = name.filter { it.isDigit() }
             if (digits.length >= 6 && digits.length >= name.replace(" ", "").length - 2) {
                 placeCall(c, digits)
@@ -784,11 +784,11 @@ object JvActions {
             }
             val found = lookup(c, name)
             if (found != null) {
-                return if (placeCall(c, found.second)) "ठीक है बेबी, " + found.first + " को कॉल लगा रही हूँ।"
-                else "बेबी, कॉल की इजाज़त नहीं है, इसलिए " + found.first + " का नंबर डायलर में खोल दिया है। हरा बटन दबा दो।"
+                return if (placeCall(c, found.second)) "ठीक है " + found.first + " को कॉल लगा रही हूँ।"
+                else "कॉल की इजाज़त नहीं है, इसलिए " + found.first + " का नंबर डायलर में खोल दिया है। हरा बटन दबा दो।"
             }
             return if (!hasPerm(c, Manifest.permission.READ_CONTACTS))
-                "बेबी, कॉन्टैक्ट्स की इजाज़त दो, Profile में कॉल सेक्शन में।"
+                "कॉन्टैक्ट्स की इजाज़त दो, Profile में कॉल सेक्शन में।"
             else "मुझे " + name + " नाम का कॉन्टैक्ट नहीं मिला। नंबर बोलकर भी कॉल कर सकती हूँ।"
         }
         return null
@@ -924,7 +924,7 @@ object JvSocial {
         val r = http("GET", "https://graph.facebook.com/" + user + "?fields=username,followers_count,media_count&access_token=" + enc(tok), HashMap(), null)
         if (r.first !in 200..299) return "इंस्टाग्राम ने मना किया (" + r.first + ")। token चेक करो।"
         val j = JSONObject(r.second)
-        return "बेबी, इंस्टाग्राम " + j.optString("username") + " पर " + j.optInt("followers_count") + " फॉलोअर्स और " + j.optInt("media_count") + " पोस्ट हैं।"
+        return "इंस्टाग्राम " + j.optString("username") + " पर " + j.optInt("followers_count") + " फॉलोअर्स और " + j.optInt("media_count") + " पोस्ट हैं।"
     }
 
     fun post(c: Context, platform: String, text: String, cb: (String) -> Unit) {
@@ -1186,7 +1186,7 @@ object JvWeb {
     fun llm(c: Context, system: String, user: String, maxTok: Int = 300): String {
         val p = c.getSharedPreferences("jv", Context.MODE_PRIVATE)
         val key = p.getString("key", "") ?: ""
-        if (key.length < 20) return "बेबी, पहले API key डालो।"
+        if (key.length < 20) return "पहले API key डालो।"
         val mdl = JvCfg.model
         val msgs = JSONArray()
         msgs.put(JSONObject().put("role", "system").put("content", system))
@@ -1587,7 +1587,7 @@ class VoiceService : Service() {
         field("language", "hi")
         field("response_format", "verbose_json")
         field("temperature", "0")
-        field("prompt", "जार्विस, बेबी, जान, कॉल, यूट्यूब, इंस्टाग्राम, रिमाइंडर")
+        field("prompt", "जार्विस, जान, कॉल, यूट्यूब, इंस्टाग्राम, रिमाइंडर")
         os.write(("--" + bd + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\n").toByteArray())
         os.write(wavBytes)
         os.write(("\r\n--" + bd + "--\r\n").toByteArray())
@@ -1623,7 +1623,7 @@ class VoiceService : Service() {
     private fun transcribeAndHandle(pcm: ByteArray, my: Int) {
         val key = prefs.getString("key", "") ?: ""
         if (key.length < 20) {
-            main.post { speak("बेबी, पहले ऐप में API key डालो।") }
+            main.post { speak("पहले ऐप में API key डालो।") }
             return
         }
         val w = wav(pcm)
