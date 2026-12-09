@@ -110,7 +110,7 @@ object JvEmo {
         "rona" -> "Say in a tearful, sobbing, broken voice, as if crying: "
         "shararat" -> "Say playfully and mischievously, teasing: "
         "naraz" -> "Say sounding annoyed and sulking: "
-        else -> "Say in a cute, bright, happy, smiling young girl's natural voice, like a real girl chatting on a phone call: "
+        else -> "Say in a clear, friendly, natural conversational voice: "
     }
 
     // Naye Gemini 3.8: style alag, hansi/rona jaise tags text ke andar
@@ -121,8 +121,8 @@ object JvEmo {
         "udas" -> "sad, low and heavy, slow"
         "rona" -> "tearful and sobbing, broken voice, slow"
         "shararat" -> "playful, teasing and mischievous, bright high pitch, smiling"
-        "naraz" -> "annoyed and sulking, cute"
-        else -> "cute, bright, happy young girl, warm, natural and conversational, smiling while speaking, slightly high pitch"
+        "naraz" -> "calmly firm and mildly annoyed"
+        else -> "clear, friendly, warm and natural conversational voice"
     }
 
     fun gemTag(e: String): String = when (e) {
@@ -693,21 +693,21 @@ object JvActions {
             content = content.replace("कि ", " ").replace(" ki ", " ").trim()
             if (content.length > 2) {
                 JvStore.addMem(c, content)
-                return "ठीक है जान, मैं याद रखूँगी।"
+                return "ठीक है, याद रख लिया।"
             }
         }
 
         if (has(t, listOf("टाइम क्या", "समय क्या", "कितने बजे", "kitne baje", "what time", "आज की तारीख", "तारीख क्या", "आज कौन सा दिन"))) {
             val f = SimpleDateFormat("hh:mm a, EEEE, d MMMM yyyy", Locale("hi", "IN"))
-            return "जान, अभी " + f.format(Date()) + " हुआ है।"
+            return "अभी " + f.format(Date()) + " हुआ है।"
         }
 
         if (has(t, listOf("याद दिला", "yaad dila", "reminder", "रिमाइंडर", "अलार्म", "alarm"))) {
             val at = JvRemind.parseTime(raw)
-            if (at == null) return "किस समय याद दिलाऊँ जान? जैसे: कल सुबह 8:30 बजे।"
+            if (at == null) return "किस समय याद दिलाऊँ? जैसे: कल सुबह 8:30 बजे।"
             JvRemind.add(c, raw.trim(), at)
             val f = SimpleDateFormat("EEEE d MMMM, hh:mm a", Locale("hi", "IN"))
-            return "ठीक है जान, " + f.format(Date(at)) + " पर याद दिला दूँगी।"
+            return "ठीक है, " + f.format(Date(at)) + " पर याद दिला दूँगी।"
         }
 
         val verbOpen = has(t, OPEN)
@@ -1201,7 +1201,7 @@ object JvWeb {
         val code = conn.responseCode
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
         val txt = stream.bufferedReader().use { it.readText() }
-        if (code !in 200..299) return "जान, AI से जवाब नहीं मिला (" + code + ")।"
+        if (code !in 200..299) return "AI से जवाब नहीं मिला (" + code + ")।"
         val r = JSONObject(txt).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "")
         return r.replace("*", "").replace("#", "").replace("`", "").trim()
     }
@@ -1213,14 +1213,14 @@ object JvWeb {
             try {
                 val res = search(q)
                 if (res.isEmpty()) {
-                    ans = "जान, नेट पर कुछ नहीं मिला। थोड़ी देर बाद फिर कोशिश करो।"
+                    ans = "नेट पर कुछ नहीं मिला। थोड़ी देर बाद फिर कोशिश करो।"
                 } else {
                     src = res.joinToString("\n")
                     ans = llm(c, JvCfg.voicePrompt(c) + " नीचे इंटरनेट से मिले नतीजे हैं। सिर्फ़ इन्हीं के आधार पर 2 से 3 छोटे वाक्यों में जवाब दो। अगर नतीजों से जवाब पक्का न निकले तो साफ़ कह दो।",
                         "सवाल: " + q + "\n\nनतीजे:\n" + src.take(5000))
                 }
             } catch (e: Exception) {
-                ans = "जान, नेट में कुछ गड़बड़ है।"
+                ans = "नेट में कुछ गड़बड़ है।"
             }
             val a = ans
             val s2 = src
@@ -1233,10 +1233,10 @@ object JvWeb {
             val r = try {
                 val html = get(url, 300000)
                 val text = clean(html.replace(Regex("(?s)<script.*?</script>"), " ").replace(Regex("(?s)<style.*?</style>"), " "))
-                if (text.length < 40) "जान, यह पेज मुझसे खुला नहीं।"
+                if (text.length < 40) "यह पेज नहीं खुला।"
                 else llm(c, JvCfg.voicePrompt(c) + " नीचे एक वेबपेज का लिखा हुआ है। उसका 3 से 4 छोटे वाक्यों में सार बताओ।", text.take(6000))
             } catch (e: Exception) {
-                "जान, यह वेबसाइट नहीं खुल पाई।"
+                "यह वेबसाइट नहीं खुल पाई।"
             }
             Handler(Looper.getMainLooper()).post { cb(r) }
         }.start()
