@@ -846,6 +846,22 @@ class MainActivity : Activity() {
         c.addView(b3)
         c.addView(b4)
 
+        val fbVideoUrl = EditText(this).apply { hint = "Facebook Page video ka public HTTPS URL"; setSingleLine(true); setTextColor(Color.WHITE); setHintTextColor(Color.GRAY) }
+        val fbVideoBtn = btn("Facebook Page video publish karo", cyan, dark)
+        fbVideoBtn.setOnClickListener {
+            val url = fbVideoUrl.text.toString().trim()
+            val caption = msg.text.toString().trim()
+            if (url.isEmpty()) { res.text = "Public HTTPS video URL daalo."; return@setOnClickListener }
+            res.text = "Facebook video upload request bheji ja rahi hai..."
+            Thread {
+                val result = try { JvSocial.facebookVideo(this, url, caption) }
+                    catch (e: Exception) { "Facebook video error: " + e.message }
+                runOnUiThread { res.text = result }
+            }.start()
+        }
+        c.addView(fbVideoUrl)
+        c.addView(fbVideoBtn)
+
         val reelUrl = EditText(this).apply { hint = "Instagram Reel ka public HTTPS video URL"; setSingleLine(true); setTextColor(Color.WHITE); setHintTextColor(Color.GRAY) }
         val reelBtn = btn("Instagram Reel publish karo", cyan, dark)
         reelBtn.setOnClickListener {
