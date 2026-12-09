@@ -1921,7 +1921,7 @@ class VoiceService : Service() {
                     .put("model", "gpt-4o-mini-tts")
                     .put("voice", prefs.getString("oa_voice", "nova") ?: "nova")
                     .put("input", text)
-                    .put("instructions", "Speak in natural conversational Hindi like a loving young wife talking to her husband: warm, soft, affectionate, a little playful, with natural pauses. Never robotic.")
+                    .put("instructions", "Speak in natural conversational Hindi: warm, clear, friendly, respectful, lightly upbeat, with natural pauses. Never robotic.")
                     .put("response_format", "mp3")
                 val conn = URL("https://api.openai.com/v1/audio/speech").openConnection() as HttpURLConnection
                 conn.requestMethod = "POST"
