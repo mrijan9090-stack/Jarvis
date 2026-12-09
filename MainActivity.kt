@@ -1719,7 +1719,7 @@ class MainActivity : Activity() {
         val root = column()
         root.addView(label("Settings", 26f, Color.WHITE))
         menuRow(root, "AI Core", "Model aur API keys (Groq, OpenAI awaaz, YouTube)", 3)
-        menuRow(root, "Soul", "Naam aur persona (biwi, dost, professional)", 9)
+        menuRow(root, "Soul", "Naam aur assistant style", 9)
         menuRow(root, "Memory", "Jo baatein yaad rakhwani hain", 8)
         menuRow(root, "Studio", "YouTube comedy script, voiceover, Google Ads copy", 16)
         menuRow(root, "Internet Search", "Net se jawab, website padhna, mausam", 15)
@@ -2012,7 +2012,7 @@ class MainActivity : Activity() {
 
         val pc = card()
         pc.addView(label("Persona", 14f, Color.WHITE))
-        val cur = prefs.getString("soul", "wife") ?: "wife"
+        val cur = prefs.getString("soul", "friend") ?: "friend"
         val opts = listOf(
             "friend" to "Friendly assistant",
             "friend" to "Mazaakiya dost",
