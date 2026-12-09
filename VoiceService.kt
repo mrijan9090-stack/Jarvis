@@ -37,7 +37,6 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
-import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import org.json.JSONArray
 import org.json.JSONObject
@@ -552,46 +551,6 @@ object JvActions {
     private fun placeCall(c: Context, num: String): Boolean {
         launch(c, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(num))))
         return false
-    }
-
-    private fun answerCall(c: Context): Boolean {
-        if (Build.VERSION.SDK_INT < 26 || !hasPerm(c, Manifest.permission.ANSWER_PHONE_CALLS)) return false
-        return try {
-            val tm = c.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
-            tm.acceptRingingCall()
-            true
-        } catch (e: Exception) {
-            false
-        }
-    }
-
-    private fun rejectCall(c: Context): Boolean {
-        if (Build.VERSION.SDK_INT < 28 || !hasPerm(c, Manifest.permission.ANSWER_PHONE_CALLS)) return false
-        return try {
-            val tm = c.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
-            tm.endCall()
-        } catch (e: Exception) {
-            false
-        }
-    }
-
-    // call uthao / kaat do
-    fun callControl(c: Context, t: String): String? {
-        val ans = listOf("uth", "उठा", "receive", "रिसीव", "ले लो")
-        val rej = listOf("kaat", "काट", "cut", "कट", "reject", "रिजेक्ट", "डिसकनेक्ट")
-        val bareAns = listOf("उठा लो", "उठाओ", "utha lo", "uthao")
-        val bareRej = listOf("काट दो", "कट कर दो", "kaat do", "काटो")
-        val isAns = (has(t, CALLW) && has(t, ans)) || has(t, bareAns)
-        val isRej = (has(t, CALLW) && has(t, rej)) || has(t, bareRej)
-        if (isAns) {
-            return if (answerCall(c)) "ठीक है बेबी, कॉल उठा ली।"
-            else "बेबी, कॉल उठाने के लिए Profile में कॉल की इजाज़त दो।"
-        }
-        if (isRej) {
-            return if (rejectCall(c)) "ठीक है बेबी, कॉल काट दी।"
-            else "बेबी, कॉल काटने के लिए Profile में कॉल की इजाज़त दो।"
-        }
-        return null
     }
 
     // ---------- YouTube channel stats (YouTube Data API key chahiye) ----------
