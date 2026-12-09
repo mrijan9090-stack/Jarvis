@@ -706,8 +706,6 @@ class MainActivity : Activity() {
         b.setOnClickListener {
             requestPermissions(arrayOf(
                 Manifest.permission.READ_CONTACTS,
-                Manifest.permission.READ_PHONE_STATE,
-                Manifest.permission.ANSWER_PHONE_CALLS,
                 Manifest.permission.READ_CALENDAR
             ), 2)
         }
@@ -2319,10 +2317,9 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) l.add(Manifest.permission.POST_NOTIFICATIONS)
-        // call, contacts, calendar: shuru mein hi maang lo, taake awaaz se call lag sake
+        // Optional contacts and calendar access only; calls open the dialer for confirmation.
         val more = listOf(
-            Manifest.permission.READ_CONTACTS, Manifest.permission.READ_PHONE_STATE,
-            Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.READ_CALENDAR
+            Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALENDAR
         )
         for (pm in more) {
             if (checkSelfPermission(pm) != PackageManager.PERMISSION_GRANTED) l.add(pm)
