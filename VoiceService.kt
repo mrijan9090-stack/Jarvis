@@ -1003,7 +1003,8 @@ object JvSocial {
                             .putString("g_refresh", tj.optString("refresh_token"))
                             .putLong("g_exp", System.currentTimeMillis() + tj.optInt("expires_in", 3600) * 1000L)
                             .apply()
-                        ui.post { say("YouTube जुड़ गया ✓") }
+                        val channelStatus = try { ytSummary(c, true) } catch (_: Exception) { "चैनल का नाम अभी नहीं मिल सका।" }
+                        ui.post { say("YouTube जुड़ गया ✓\n" + channelStatus) }
                         return@Thread
                     }
                     val err = tj.optString("error")
