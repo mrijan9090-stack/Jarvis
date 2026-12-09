@@ -903,6 +903,32 @@ object JvSocial {
         return if (r2.first in 200..299) "इंस्टाग्राम पर पोस्ट कर दिया।" else "इंस्टाग्राम publish नहीं हुआ (" + r2.first + "): " + r2.second.take(120)
     }
 
+
+    fun instagramReel(c: Context, videoUrl: String, caption: String): String {
+        val user = g(c, "ig_user")
+        val tok = g(c, "ig_token")
+        if (user.isEmpty() || tok.isEmpty()) return "Pehle Social Manager mein Instagram user ID aur token save karo."
+        if (!videoUrl.startsWith("https://")) return "Reel ke liye public HTTPS video URL zaroori hai."
+        val created = http("POST", "https://graph.facebook.com/" + user + "/media", FORM,
+            form(mapOf("media_type" to "REELS", "video_url" to videoUrl, "caption" to caption, "access_token" to tok)))
+        if (created.first !in 200..299) return "Instagram Reel create nahi hui (" + created.first + "): " + created.second.take(180)
+        val id = JSONObject(created.second).optString("id")
+        if (id.isEmpty()) return "Instagram ne media ID nahi di."
+        var ready = false
+        for (i in 0 until 18) {
+            Thread.sleep(5000)
+            val status = http("GET", "https://graph.facebook.com/" + id + "?fields=status_code&access_token=" + enc(tok), HashMap(), null)
+            if (status.first !in 200..299) continue
+            val state = JSONObject(status.second).optString("status_code")
+            if (state == "FINISHED") { ready = true; break }
+            if (state == "ERROR" || state == "EXPIRED") return "Instagram video process nahi kar saka: " + state
+        }
+        if (!ready) return "Reel abhi process ho rahi hai. Thori dair baad dobara try karo."
+        val published = http("POST", "https://graph.facebook.com/" + user + "/media_publish", FORM,
+            form(mapOf("creation_id" to id, "access_token" to tok)))
+        return if (published.first in 200..299) "Instagram Reel publish ho gayi." else "Reel publish nahi hui (" + published.first + "): " + published.second.take(180)
+    }
+
     fun tweet(c: Context, text: String): String {
         val ck = g(c, "x_ck")
         val cs = g(c, "x_cs")
@@ -1026,6 +1052,48 @@ object JvSocial {
         val na = j.optString("access_token")
         p.edit().putString("g_access", na).putLong("g_exp", System.currentTimeMillis() + j.optInt("expires_in", 3600) * 1000L).apply()
         return na
+    }
+
+
+    fun ytUpload(c: Context, videoUri: Uri, title: String, description: String): String {
+        val token = ytToken(c) ?: return "Pehle Social Manager mein YouTube connect karo."
+        val size = c.contentResolver.openAssetFileDescriptor(videoUri, "r")?.use { it.length } ?: -1L
+        if (size <= 0L) return "Video file ka size read nahi hua."
+        val metadata = JSONObject()
+            .put("snippet", JSONObject().put("title", title.take(100)).put("description", description.take(5000)).put("categoryId", "22"))
+            .put("status", JSONObject().put("privacyStatus", "private"))
+        val init = URL("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status").openConnection() as HttpURLConnection
+        init.requestMethod = "POST"
+        init.connectTimeout = 30000
+        init.readTimeout = 30000
+        init.doOutput = true
+        init.setRequestProperty("Authorization", "Bearer " + token)
+        init.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+        init.setRequestProperty("X-Upload-Content-Type", "video/mp4")
+        init.setRequestProperty("X-Upload-Content-Length", size.toString())
+        init.outputStream.use { it.write(metadata.toString().toByteArray(Charsets.UTF_8)) }
+        val code = init.responseCode
+        val uploadUrl = init.getHeaderField("Location")
+        val initBody = (if (code in 200..299) init.inputStream else init.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+        init.disconnect()
+        if (code !in 200..299 || uploadUrl.isNullOrEmpty()) return "YouTube upload session nahi bani ($code): " + initBody.take(180)
+        val put = URL(uploadUrl).openConnection() as HttpURLConnection
+        put.requestMethod = "PUT"
+        put.connectTimeout = 30000
+        put.readTimeout = 180000
+        put.doOutput = true
+        put.setRequestProperty("Content-Type", "video/mp4")
+        put.setFixedLengthStreamingMode(size)
+        c.contentResolver.openInputStream(videoUri)?.use { input ->
+            put.outputStream.use { output -> input.copyTo(output, 1024 * 256) }
+        } ?: return "Selected video file open nahi hui."
+        val resultCode = put.responseCode
+        val resultBody = (if (resultCode in 200..299) put.inputStream else put.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+        put.disconnect()
+        return if (resultCode in 200..299) {
+            val id = JSONObject(resultBody).optString("id")
+            "Video YouTube par PRIVATE upload ho gayi. Video ID: " + id + ". Public karne se pehle YouTube Studio mein check karo."
+        } else "YouTube upload fail ($resultCode): " + resultBody.take(220)
     }
 
     fun ytSummary(c: Context, short: Boolean): String {
