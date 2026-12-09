@@ -548,21 +548,10 @@ object JvActions {
         return null
     }
 
-    // ---------- calls ----------
-    // sidhi call lagi to true, warna dialer khola gaya to false
+    // ---------- calls: always open dialer; user must tap Call ----------
     private fun placeCall(c: Context, num: String): Boolean {
-        if (!hasPerm(c, Manifest.permission.CALL_PHONE)) {
-            launch(c, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(num))))
-            return false
-        }
-        return try {
-            val tm = c.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
-            tm.placeCall(Uri.fromParts("tel", num, null), Bundle())
-            true
-        } catch (e: Exception) {
-            launch(c, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(num))))
-            false
-        }
+        launch(c, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(num))))
+        return false
     }
 
     private fun answerCall(c: Context): Boolean {
@@ -831,8 +820,8 @@ object JvActions {
             if (name.isEmpty()) return "किसे कॉल करूँ बेबी?"
             val digits = name.filter { it.isDigit() }
             if (digits.length >= 6 && digits.length >= name.replace(" ", "").length - 2) {
-                return if (placeCall(c, digits)) "ठीक है बेबी, नंबर मिला रही हूँ।"
-                else "बेबी, कॉल की इजाज़त नहीं है, इसलिए डायलर खोल दिया है। हरा बटन दबा दो।"
+                placeCall(c, digits)
+                return "Number dialer mein khol diya hai. Number check karke Call button tum khud dabao."
             }
             val found = lookup(c, name)
             if (found != null) {
