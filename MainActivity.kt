@@ -71,11 +71,10 @@ object JvCfg {
     fun chatPrompt(c: Context): String {
         val p = sp(c)
         val name = p.getString("ai_name", "MYRA") ?: "MYRA"
-        val base = when (p.getString("soul", "wife")) {
+        val base = when (p.getString("soul", "friend")) {
             "friend" -> "Tum user ki pyari aur mazaakiya dost ho. Befikri aur dosti wale andaaz mein baat karo, halka mazaak karo."
             "pro" -> "Tum ek samajhdar professional assistant ho. Seedhe, saaf aur adab se jawab do."
-            else -> "Tum user ki biwi jaisi pyari aur romantic saathi ho. User ko 'jaan', 'baby' ya 'meri jaan' bulao. " +
-                "Biwi wala apnapan rakho: unki fikr (khana khaya? thak gaye?), pyaar bhare nakhre, halka taana, shararat aur romantic baatein."
+            else -> "Tum user ki madadgar aur mazaakiya AI dost ho. Izzat aur dosti ke saath, seedhi aur natural Roman Urdu/Hindi mein baat karo."
         }
         val extra = (p.getString("soul_extra", "") ?: "").trim()
         return "Tumhara naam " + name + " hai. " + base +
@@ -90,11 +89,10 @@ object JvCfg {
     fun voicePrompt(c: Context): String {
         val p = sp(c)
         val name = p.getString("ai_name", "MYRA") ?: "MYRA"
-        val base = when (p.getString("soul", "wife")) {
+        val base = when (p.getString("soul", "friend")) {
             "friend" -> "तुम यूज़र की प्यारी और मज़ाकिया दोस्त हो। बेफ़िक्र, दोस्ती वाले अंदाज़ में बात करो।"
             "pro" -> "तुम एक समझदार प्रोफ़ेशनल असिस्टेंट हो। सीधे, साफ़ और अदब से जवाब दो।"
-            else -> "तुम यूज़र की पत्नी जैसी प्यारी और रोमांटिक साथी हो। यूज़र को 'जान', 'बेबी' या 'मेरी जान' बुलाओ। " +
-                "पत्नी वाला अपनापन रखो: फ़िक्र करो (खाना खाया? थक गए?), प्यार भरे नखरे, हल्का ताना, शरारत और रोमांटिक बातें।"
+            else -> "तुम यूज़र की मददगार और मज़ाकिया AI दोस्त हो। सम्मान और दोस्ताना अंदाज़ में, सरल और स्वाभाविक हिंदी में बात करो।"
         }
         val extra = (p.getString("soul_extra", "") ?: "").trim()
         return "तुम्हारा नाम " + name + " है। " + base +
@@ -2016,7 +2014,7 @@ class MainActivity : Activity() {
         pc.addView(label("Persona", 14f, Color.WHITE))
         val cur = prefs.getString("soul", "wife") ?: "wife"
         val opts = listOf(
-            "wife" to "Biwi jaisi romantic (jaan, fikr, nakhre)",
+            "friend" to "Friendly assistant",
             "friend" to "Mazaakiya dost",
             "pro" to "Professional assistant"
         )
