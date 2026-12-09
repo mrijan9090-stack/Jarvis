@@ -1303,12 +1303,12 @@ object JvWeb {
                 var city = toks.take(2).joinToString(" ")
                 if (city.isEmpty()) city = (c.getSharedPreferences("jv", Context.MODE_PRIVATE).getString("city", "") ?: "").trim()
                 if (city.isEmpty()) {
-                    result = "जान, शहर का नाम बताओ, या Profile में अपना शहर डाल दो।"
+                    result = "शहर का नाम बताओ, या Profile में अपना शहर डाल दो।"
                 } else {
                     val g = JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=" + enc(city), 50000))
                     val rs = g.optJSONArray("results")
                     if (rs == null || rs.length() == 0) {
-                        result = "जान, मुझे " + city + " शहर नहीं मिला।"
+                        result = "मुझे " + city + " शहर नहीं मिला।"
                     } else {
                         val o = rs.getJSONObject(0)
                         val f = JSONObject(get("https://api.open-meteo.com/v1/forecast?latitude=" + o.getDouble("latitude") +
@@ -1316,14 +1316,14 @@ object JvWeb {
                             "&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1", 50000))
                         val cur = f.getJSONObject("current")
                         val d = f.getJSONObject("daily")
-                        result = "जान, " + o.optString("name") + " में अभी " + cur.optDouble("temperature_2m") + " डिग्री है, " +
+                        result = "" + o.optString("name") + " में अभी " + cur.optDouble("temperature_2m") + " डिग्री है, " +
                             wdesc(cur.optInt("weather_code")) + "। आज अधिकतम " + d.getJSONArray("temperature_2m_max").optDouble(0) +
                             " और न्यूनतम " + d.getJSONArray("temperature_2m_min").optDouble(0) + " डिग्री रहेगा, बारिश की संभावना " +
                             d.getJSONArray("precipitation_probability_max").optInt(0) + " प्रतिशत है।"
                     }
                 }
             } catch (e: Exception) {
-                result = "जान, मौसम नहीं मिल पाया।"
+                result = "मौसम नहीं मिल पाया।"
             }
             val r = result
             Handler(Looper.getMainLooper()).post { cb(r) }
@@ -1433,7 +1433,7 @@ class VoiceService : Service() {
         val t = Thread { captureLoop() }
         capThread = t
         t.start()
-        main.postDelayed({ speak("हाँ जान, मैं सुन रही हूँ। बस बोल दो, कुछ दबाने की ज़रूरत नहीं।") }, 1500)
+        main.postDelayed({ speak("हाँ मैं सुन रही हूँ। बस बोल दो, कुछ दबाने की ज़रूरत नहीं।") }, 1500)
     }
 
     private fun startAsForeground(): Boolean {
@@ -1617,7 +1617,7 @@ class VoiceService : Service() {
         field("language", "hi")
         field("response_format", "verbose_json")
         field("temperature", "0")
-        field("prompt", "जार्विस, जान, कॉल, यूट्यूब, इंस्टाग्राम, रिमाइंडर")
+        field("prompt", "जार्विस, कॉल, यूट्यूब, इंस्टाग्राम, रिमाइंडर")
         os.write(("--" + bd + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\n").toByteArray())
         os.write(wavBytes)
         os.write(("\r\n--" + bd + "--\r\n").toByteArray())
@@ -1793,7 +1793,7 @@ class VoiceService : Service() {
                     var reply = JSONObject(txt).getJSONArray("choices").getJSONObject(0)
                         .getJSONObject("message").optString("content", "").trim()
                     reply = reply.replace("*", "").replace("#", "").replace("_", " ").replace("`", "").trim()
-                    if (reply.isEmpty()) reply = "हम्म, मुझे समझ नहीं आया जान, फिर से बोलो ना।"
+                    if (reply.isEmpty()) reply = "हम्म, मुझे समझ नहीं आया फिर से बोलो ना।"
                     val r = reply
                     main.post {
                         if (myTurn != turn) {
@@ -1810,13 +1810,13 @@ class VoiceService : Service() {
                 } else {
                     main.post {
                         say("Groq error " + code + ": " + txt.take(150))
-                        speak("जान, नेट या key में कुछ गड़बड़ है।")
+                        speak("नेट या key में कुछ गड़बड़ है।")
                     }
                 }
             } catch (e: Exception) {
                 main.post {
                     say("Error: " + e.message)
-                    speak("जान, नेट में कुछ गड़बड़ है।")
+                    speak("नेट में कुछ गड़बड़ है।")
                 }
             }
         }.start()
@@ -2053,8 +2053,8 @@ class VoiceService : Service() {
     private fun announceCall() {
         val n = ringNum
         val who = if (n == null) null else (JvActions.contactName(this, n) ?: n)
-        if (who == null) speak("जान, कोई कॉल आ रही है। उठाऊँ या काट दूँ?")
-        else speak("जान, " + who + " का कॉल आ रहा है। उठाऊँ या काट दूँ?")
+        if (who == null) speak("फोन पर कॉल आ रही है। जवाब देने के लिए स्क्रीन पर खुद बटन दबाओ।")
+        else speak("" + who + " का कॉल आ रहा है। जवाब देने के लिए फोन की स्क्रीन पर खुद बटन दबाओ।")
     }
 
     override fun onDestroy() {
