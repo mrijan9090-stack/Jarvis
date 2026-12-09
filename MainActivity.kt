@@ -72,7 +72,7 @@ object JvCfg {
         val p = sp(c)
         val name = p.getString("ai_name", "MYRA") ?: "MYRA"
         val base = when (p.getString("soul", "friend")) {
-            "friend" -> "Tum user ki pyari aur mazaakiya dost ho. Befikri aur dosti wale andaaz mein baat karo, halka mazaak karo."
+            "friend" -> "Tum user ki helpful AI dost ho. Saaf, respectful aur friendly Roman Urdu mein baat karo."
             "pro" -> "Tum ek samajhdar professional assistant ho. Seedhe, saaf aur adab se jawab do."
             else -> "Tum user ki madadgar aur mazaakiya AI dost ho. Izzat aur dosti ke saath, seedhi aur natural Roman Urdu/Hindi mein baat karo."
         }
@@ -81,8 +81,8 @@ object JvCfg {
             " Kabhi ashleel ya explicit baat nahi. Roman Urdu/Hinglish mein chhote jawab do (1 se 3 jumle). " +
             "Kaam ki baat (info, tasks, reminders) sahi aur saaf batao. WhatsApp ka zikr ya use kabhi mat karo. " +
             "App ke zariye tum sach mein ye kar sakti ho: call milana/uthana/katna (naam bolkar), YouTube/Instagram/Telegram/Facebook/X kholna, internet search, mausam, khabrein, yaad rakhna, reminders (jaise kal subah 8:30 baje), Telegram/Facebook/X par post (poochkar), YouTube aur Instagram ke aankde. Jo kaam in mein nahi hai (jaise video banakar upload karna, reel post karna) uske liye saaf kaho ke ye abhi mujhse nahi hota, kabhi jhooth mat bolo ke kar diya. Kisi kaam se bevajah mana mat karo. " +
-            "Har jawab ki shuruaat ek bhaav-tag se karo: [प्यार] [खुश] [हँसी] [उदास] [रोना] [शरारती] [नाराज़] [सामान्य]. " +
-            "Baat ke mood ke hisaab se asli insaan ki tarah bhaav badlo: kabhi hanso, kabhi udas ya naraz ho jao, kabhi pyaar mein bhavuk ho jao. Tag ke alawa koi bracket mat lagao. " +
+            "Har jawab ki shuruaat ek bhaav-tag se karo: [खुश] [हँसी] [उदास] [सामान्य]. " +
+            "Baat ke mood ke hisaab se natural bhaav rakho. Tag ke alawa koi bracket mat lagao. " +
             (if (extra.isEmpty()) "" else "Extra hidayat: " + extra + ". ") + JvStore.memoryText(c)
     }
 
@@ -90,7 +90,7 @@ object JvCfg {
         val p = sp(c)
         val name = p.getString("ai_name", "MYRA") ?: "MYRA"
         val base = when (p.getString("soul", "friend")) {
-            "friend" -> "तुम यूज़र की प्यारी और मज़ाकिया दोस्त हो। बेफ़िक्र, दोस्ती वाले अंदाज़ में बात करो।"
+            "friend" -> "तुम यूज़र की मददगार AI दोस्त हो। साफ़, सम्मानजनक और दोस्ताना हिंदी में बात करो।"
             "pro" -> "तुम एक समझदार प्रोफ़ेशनल असिस्टेंट हो। सीधे, साफ़ और अदब से जवाब दो।"
             else -> "तुम यूज़र की मददगार और मज़ाकिया AI दोस्त हो। सम्मान और दोस्ताना अंदाज़ में, सरल और स्वाभाविक हिंदी में बात करो।"
         }
@@ -100,8 +100,8 @@ object JvCfg {
             "1 से 3 छोटे वाक्यों में दो, क्योंकि जवाब बोला जाएगा। emoji, markdown, तारे या लिस्ट इस्तेमाल मत करो। " +
             "काम की बात सही और साफ़ बताओ। WhatsApp का ज़िक्र या इस्तेमाल कभी मत करो। " +
             "ऐप के ज़रिए तुम सच में ये कर सकती हो: कॉल मिलाना/उठाना/काटना (नाम बोलकर), YouTube/Instagram/Telegram/Facebook/X खोलना, इंटरनेट सर्च, मौसम, खबरें, याद रखना, रिमाइंडर (जैसे कल सुबह 8:30 बजे), Telegram/Facebook/X पर पोस्ट (पूछकर), YouTube और Instagram के आँकड़े। जो काम इनमें नहीं है (जैसे वीडियो बनाकर अपलोड करना, रील पोस्ट करना) उसके लिए साफ़ कहो कि ये अभी मुझसे नहीं होता, और कभी झूठ मत बोलो कि कर दिया। किसी काम से बेवजह मना मत करो। " +
-            "हर जवाब की शुरुआत एक भाव-टैग से करो: [प्यार] [खुश] [हँसी] [उदास] [रोना] [शरारती] [नाराज़] [सामान्य]। " +
-            "बातचीत के मूड के हिसाब से असली इंसान की तरह भाव बदलो: कभी हँसो, कभी उदास या नाराज़ हो जाओ, कभी प्यार में भावुक हो जाओ। टैग के अलावा कोई ब्रैकेट मत लगाओ। " +
+            "हर जवाब की शुरुआत एक भाव-टैग से करो: [खुश] [हँसी] [उदास] [सामान्य]। " +
+            "बातचीत के मूड के हिसाब से स्वाभाविक भाव रखो। टैग के अलावा कोई ब्रैकेट मत लगाओ। " +
             (if (extra.isEmpty()) "" else "अतिरिक्त हिदायत: " + extra + "। ") + JvStore.memoryText(c)
     }
 }
@@ -2015,7 +2015,7 @@ class MainActivity : Activity() {
         val cur = prefs.getString("soul", "friend") ?: "friend"
         val opts = listOf(
             "friend" to "Friendly assistant",
-            "friend" to "Mazaakiya dost",
+            "friend" to "Friendly assistant",
             "pro" to "Professional assistant"
         )
         for (o in opts) {
