@@ -685,9 +685,6 @@ object JvActions {
 
         if (has(t, WA)) return "मैं WhatsApp को हाथ नहीं लगाऊँगी, तुमने मना किया है।"
 
-        val cc = callControl(c, t)
-        if (cc != null) return cc
-
         if (has(t, listOf("याद रख", "yaad rakh"))) {
             var content = raw
             for (g in listOf("याद रखना", "याद रखो", "याद रख", "yaad rakhna", "yaad rakho", "yaad rakh")) {
@@ -1655,20 +1652,15 @@ class VoiceService : Service() {
             resume()
             return
         }
-        val cc = JvActions.callControl(this, low)
         val addressed = wakeRx().containsMatchIn(low)
         val chatting = System.currentTimeMillis() - lastActive < 25000L
         val wakeOnly = prefs.getBoolean("wake_only", false)
-        if (cc == null && pending == null && wakeOnly && !chatting && !addressed) {
+        if (pending == null && wakeOnly && !chatting && !addressed) {
             resume()
             return
         }
         say("Tum: " + t)
         JvStore.hist(this, "me", t)
-        if (cc != null) {
-            speak(cc)
-            return
-        }
         val pp = pending
         if (pp != null) {
             pending = null
