@@ -553,6 +553,26 @@ object JvActions {
         return false
     }
 
+    fun callControl(c: Context, t: String): String? {
+        if (!has(t, CALLW)) return null
+        val intentWords = listOf("call", "कॉल", "करो", "karo", "कर", "kar", "लगाओ", "lagao", "मिलाओ", "milao", "dial", "डायल")
+        if (!has(t, intentWords)) return null
+        val name = strip(t, CALLW + intentWords + listOf("को", "ko", "कृपया", "please", "number", "नंबर"))
+        if (name.isEmpty()) return "Kis contact ya number ko dialer mein kholna hai?"
+        val digits = name.filter { it.isDigit() }
+        if (digits.length >= 6 && digits.length >= name.replace(" ", "").length - 2) {
+            placeCall(c, digits)
+            return "Number dialer mein khol diya hai. Check karke Call button khud dabao."
+        }
+        if (!hasPerm(c, Manifest.permission.READ_CONTACTS)) {
+            return "Contact ka naam dhoondhne ke liye Contacts permission chahiye. Number bol kar bhi dialer khol sakte ho."
+        }
+        val found = lookup(c, name)
+        if (found == null) return "Is naam ka contact nahi mila. Number bol kar try karo."
+        placeCall(c, found.second)
+        return found.first + " ka number dialer mein khol diya hai. Check karke Call button khud dabao."
+    }
+
     // ---------- YouTube channel stats (YouTube Data API key chahiye) ----------
     fun isChannelQuery(t: String): Boolean =
         has(t, listOf("चैनल", "channel", "यूट्यूब", "youtube")) &&
@@ -684,6 +704,8 @@ object JvActions {
         val t = raw.lowercase(Locale.getDefault())
 
         if (has(t, WA)) return "मैं WhatsApp को हाथ नहीं लगाऊँगी, तुमने मना किया है।"
+        val callReply = callControl(c, t)
+        if (callReply != null) return callReply
 
         if (has(t, listOf("याद रख", "yaad rakh"))) {
             var content = raw
@@ -1659,6 +1681,13 @@ class VoiceService : Service() {
     private fun handle(t: String) {
         val myTurn = turn
         val low = t.lowercase(Locale.getDefault())
+        val callReply = JvActions.callControl(this, low)
+        if (callReply != null) {
+            say("Tum: " + t)
+            JvStore.hist(this, "me", t)
+            speak(callReply)
+            return
+        }
         if (echoLike(t)) {
             resume()
             return
