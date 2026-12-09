@@ -784,8 +784,8 @@ object JvActions {
             }
             val found = lookup(c, name)
             if (found != null) {
-                return if (placeCall(c, found.second)) "ठीक है " + found.first + " को कॉल लगा रही हूँ।"
-                else "कॉल की इजाज़त नहीं है, इसलिए " + found.first + " का नंबर डायलर में खोल दिया है। हरा बटन दबा दो।"
+                placeCall(c, found.second)
+                return found.first + " ka number dialer mein khol diya hai. Check karke Call button tum khud dabao."
             }
             return if (!hasPerm(c, Manifest.permission.READ_CONTACTS))
                 "कॉन्टैक्ट्स की इजाज़त दो, Profile में कॉल सेक्शन में।"
