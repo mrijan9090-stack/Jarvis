@@ -1395,6 +1395,7 @@ class MainActivity : Activity() {
             14 -> commandScreen()
             15 -> webScreen()
             16 -> studioScreen()
+            17 -> websiteDesignerScreen()
             else -> profileScreen()
         })
         for (k in navIcons.indices) {
@@ -1722,6 +1723,7 @@ class MainActivity : Activity() {
         menuRow(root, "Soul", "Naam aur assistant style", 9)
         menuRow(root, "Memory", "Jo baatein yaad rakhwani hain", 8)
         menuRow(root, "Studio", "YouTube comedy script, voiceover, Google Ads copy", 16)
+        menuRow(root, "Website Designer", "AI se website plan, pages aur HTML code banao", 17)
         menuRow(root, "Internet Search", "Net se jawab, website padhna, mausam", 15)
         menuRow(root, "Social Manager", "Telegram, Facebook, Instagram, X, YouTube", 6)
         menuRow(root, "Tasks aur Reminders", "Kaam aur yaad dilane wale", 5)
@@ -1948,6 +1950,113 @@ class MainActivity : Activity() {
         a.addView(aout, lp(MATCH, WRAP, 12))
         a.addView(label("Campaign chalana (Launch dabana) Google Ads mein aap khud karte hain. App sirf copy aur plan tayyar karti hai.", 11f, dim), lp(WRAP, WRAP, 10))
         root.addView(a, lp(MATCH, WRAP, 16))
+        return scrollOf(root)
+    }
+
+
+    // ---------- Website Designer Studio ----------
+    private var lastWebsiteCode = ""
+
+    private fun websiteDesignerScreen(): View {
+        val root = column()
+        val back = label("← Settings", 14f, cyan)
+        back.setPadding(0, 0, 0, dp(8))
+        back.setOnClickListener { show(13) }
+        root.addView(back)
+        root.addView(label("Website Designer Studio", 24f, Color.WHITE))
+        root.addView(label("Business details do, AI website ka plan, pages, text aur responsive HTML/CSS/JS banayegi. Hosting/publish alag service par hota hai.", 12f, dim), lp(WRAP, WRAP, 4))
+
+        val c = card()
+        c.addView(label("Website details", 14f, cyan))
+        val name = EditText(this)
+        name.hint = "Website / business ka naam"
+        name.setTextColor(Color.WHITE); name.setHintTextColor(Color.GRAY)
+        c.addView(name)
+        val type = EditText(this)
+        type.hint = "Website kis kaam ke liye? (shop, portfolio, agency...)"
+        type.setTextColor(Color.WHITE); type.setHintTextColor(Color.GRAY)
+        c.addView(type)
+        val pages = EditText(this)
+        pages.hint = "Zaroori pages (Home, About, Services, Contact...)"
+        pages.setTextColor(Color.WHITE); pages.setHintTextColor(Color.GRAY)
+        pages.setText("Home, About, Services, Contact")
+        c.addView(pages)
+        val style = EditText(this)
+        style.hint = "Design colors / style (optional)"
+        style.setTextColor(Color.WHITE); style.setHintTextColor(Color.GRAY)
+        c.addView(style)
+
+        val result = label("", 12f, Color.WHITE)
+        result.setTextIsSelectable(true)
+        val code = label(lastWebsiteCode, 11f, Color.WHITE)
+        code.typeface = Typeface.MONOSPACE
+        code.setTextIsSelectable(true)
+        val status = label("Generated website code yahan aayega.", 11f, dim)
+
+        val make = btn("Website plan aur complete HTML code banao", cyan, dark)
+        make.setOnClickListener {
+            val n = name.text.toString().trim()
+            val t = type.text.toString().trim()
+            if (n.isEmpty() || t.isEmpty()) {
+                Toast.makeText(this, "Website ka naam aur purpose likho", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            status.text = "Website design aur code ban raha hai..."
+            result.text = ""
+            code.text = ""
+            val prompt = "Create a polished, mobile-first, responsive website as ONE self-contained HTML file. " +
+                "Include embedded CSS and vanilla JavaScript, accessible semantic HTML, responsive navigation, clear CTA buttons, " +
+                "professional layout, realistic original copy, and working front-end interactions. " +
+                "Do not use external libraries, paid APIs, fake testimonials, fake payment processing, or claim backend functions work. " +
+                "Output exactly two sections: WEBSITE PLAN (pages, sections, colors, typography, features) then HTML CODE with a complete document. " +
+                "Keep code compact but complete. Use safe placeholder contact details rather than inventing real ones."
+            val brief = "Business/site name: " + n + "\nPurpose: " + t + "\nPages: " + pages.text.toString() +
+                "\nStyle/colors: " + style.text.toString() + "\nCreate the plan and full HTML."
+            ask(prompt, brief, 6000) { answer ->
+                result.text = answer
+                val start = answer.indexOf("<!DOCTYPE html>", ignoreCase = true).let { if (it >= 0) it else answer.indexOf("<html", ignoreCase = true) }
+                val end = answer.lastIndexOf("</html>", ignoreCase = true)
+                lastWebsiteCode = if (start >= 0 && end >= start) answer.substring(start, end + 7).trim() else ""
+                code.text = if (lastWebsiteCode.isNotEmpty()) lastWebsiteCode else "HTML code detect nahi hua. Neeche AI ka complete jawab hai; dobara generate ya copy kar sakte ho."
+                status.text = if (lastWebsiteCode.isNotEmpty()) "Website code ready. Copy ya HTML file save karo." else "Plan ready; code ko answer se check karo."
+            }
+        }
+        c.addView(make)
+        val cp = btn("HTML code copy karo", Color.parseColor("#12402f"), Color.WHITE)
+        cp.setOnClickListener {
+            if (lastWebsiteCode.isNotEmpty()) copyText(lastWebsiteCode)
+            else Toast.makeText(this, "Pehle website code generate karo", Toast.LENGTH_SHORT).show()
+        }
+        c.addView(cp)
+        val save = btn("HTML file Downloads mein save karo", Color.parseColor("#12402f"), Color.WHITE)
+        save.setOnClickListener {
+            if (lastWebsiteCode.isEmpty()) {
+                Toast.makeText(this, "Pehle HTML code generate karo", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            try {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, "website_" + System.currentTimeMillis() + ".html")
+                    put(MediaStore.Downloads.MIME_TYPE, "text/html")
+                    put(MediaStore.Downloads.RELATIVE_PATH, "Download/JARVIS")
+                }
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                if (uri == null) Toast.makeText(this, "File save nahi hui", Toast.LENGTH_LONG).show()
+                else {
+                    contentResolver.openOutputStream(uri)?.use { it.write(lastWebsiteCode.toByteArray(Charsets.UTF_8)) }
+                    Toast.makeText(this, "Downloads/JARVIS mein HTML save ho gayi", Toast.LENGTH_LONG).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(this, "Save error: " + e.message, Toast.LENGTH_LONG).show()
+            }
+        }
+        c.addView(save)
+        c.addView(status, lp(MATCH, WRAP, 10))
+        c.addView(label("Website plan aur AI ka jawab", 13f, cyan), lp(WRAP, WRAP, 14))
+        c.addView(result, lp(MATCH, WRAP, 6))
+        c.addView(label("HTML source code", 13f, cyan), lp(WRAP, WRAP, 14))
+        c.addView(code, lp(MATCH, WRAP, 6))
+        root.addView(c, lp(MATCH, WRAP, 16))
         return scrollOf(root)
     }
 
