@@ -38,12 +38,15 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1-${{ github.run_number }}
-          files: |
-            app/build/outputs/apk/debug/app-debug.apk
-            app/build/outputs/apk/release/app-release.apk
-      - uses: actions/upload-artifact@v4
+          files: app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
         with:
-          name: Jarvis-APK
-          path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            app/build/outputs/apk/release/app-release.apk
+          name: Jarvis-Debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload signed release APK
+        if: env.ANDROID_KEYSTORE_BASE64 != '' && env.ANDROID_KEYSTORE_PASSWORD != '' && env.ANDROID_KEY_ALIAS != '' && env.ANDROID_KEY_PASSWORD != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-Signed-Release-APK
+          path: app/build/outputs/apk/release/app-release.apk
