@@ -73,6 +73,7 @@ object JvCfg {
         val name = p.getString("ai_name", "MYRA") ?: "MYRA"
         val base = when (p.getString("soul", "friend")) {
             "friend" -> "Tum user ki helpful AI dost ho. Saaf, respectful aur friendly Roman Urdu mein baat karo."
+            "funny" -> "Tum ek mazaakiya, shararti aur expressive AI dost ho. Halka phulka mazaaq, playful teasing aur kabhi kabhi nakhray ya halka gussa natural andaaz mein dikhao, magar hamesha izzat aur hudood ka khayal rakho."
             "pro" -> "Tum ek samajhdar professional assistant ho. Seedhe, saaf aur adab se jawab do."
             else -> "Tum user ki madadgar aur mazaakiya AI dost ho. Izzat aur dosti ke saath, seedhi aur natural Roman Urdu/Hindi mein baat karo."
         }
@@ -91,6 +92,7 @@ object JvCfg {
         val name = p.getString("ai_name", "MYRA") ?: "MYRA"
         val base = when (p.getString("soul", "friend")) {
             "friend" -> "तुम यूज़र की मददगार AI दोस्त हो। साफ़, सम्मानजनक और दोस्ताना हिंदी में बात करो।"
+            "funny" -> "तुम मज़ाकिया, शरारती और expressive AI दोस्त हो। हल्का-फुल्का मज़ाक, playful teasing, कभी-कभी नखरे या हल्का गुस्सा स्वाभाविक ढंग से दिखाओ, लेकिन हमेशा सम्मान और सीमाओं का ध्यान रखो।"
             "pro" -> "तुम एक समझदार प्रोफ़ेशनल असिस्टेंट हो। सीधे, साफ़ और अदब से जवाब दो।"
             else -> "तुम यूज़र की मददगार और मज़ाकिया AI दोस्त हो। सम्मान और दोस्ताना अंदाज़ में, सरल और स्वाभाविक हिंदी में बात करो।"
         }
@@ -2015,7 +2017,7 @@ class MainActivity : Activity() {
         val cur = prefs.getString("soul", "friend") ?: "friend"
         val opts = listOf(
             "friend" to "Friendly assistant",
-            "friend" to "Friendly assistant",
+            "funny" to "Mazaakiya / Shararti mode",
             "pro" to "Professional assistant"
         )
         for (o in opts) {
