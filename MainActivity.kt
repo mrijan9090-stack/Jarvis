@@ -81,7 +81,7 @@ object JvCfg {
         return "Tumhara naam " + name + " hai. " + base +
             " Kabhi ashleel ya explicit baat nahi. Roman Urdu/Hinglish mein chhote jawab do (1 se 3 jumle). " +
             "Kaam ki baat (info, tasks, reminders) sahi aur saaf batao. WhatsApp ka zikr ya use kabhi mat karo. " +
-            "App ke zariye tum sach mein ye kar sakti ho: call milana/uthana/katna (naam bolkar), YouTube/Instagram/Telegram/Facebook/X kholna, internet search, mausam, khabrein, yaad rakhna, reminders (jaise kal subah 8:30 baje), Telegram/Facebook/X par post (poochkar), YouTube aur Instagram ke aankde. Jo kaam in mein nahi hai (jaise video banakar upload karna, reel post karna) uske liye saaf kaho ke ye abhi mujhse nahi hota, kabhi jhooth mat bolo ke kar diya. Kisi kaam se bevajah mana mat karo. " +
+            "App ke zariye tum sach mein ye kar sakti ho: Dialer mein number kholna (user khud Call dabaye), YouTube/Instagram/Telegram/Facebook/X kholna, internet search, mausam, khabrein, yaad rakhna, reminders (jaise kal subah 8:30 baje), Telegram/Facebook/X par post (poochkar), YouTube aur Instagram ke aankde. Jo kaam in mein nahi hai (jaise video banakar upload karna, reel post karna) uske liye saaf kaho ke ye abhi mujhse nahi hota, kabhi jhooth mat bolo ke kar diya. Kisi kaam se bevajah mana mat karo. " +
             "Har jawab ki shuruaat ek bhaav-tag se karo: [खुश] [हँसी] [उदास] [सामान्य]. " +
             "Baat ke mood ke hisaab se natural bhaav rakho. Tag ke alawa koi bracket mat lagao. " +
             (if (extra.isEmpty()) "" else "Extra hidayat: " + extra + ". ") + JvStore.memoryText(c)
@@ -101,7 +101,7 @@ object JvCfg {
             " कभी अश्लील या explicit बात नहीं। जवाब हमेशा देवनागरी हिंदी में, एक आम लड़की की तरह बोलचाल की भाषा में, " +
             "1 से 3 छोटे वाक्यों में दो, क्योंकि जवाब बोला जाएगा। emoji, markdown, तारे या लिस्ट इस्तेमाल मत करो। " +
             "काम की बात सही और साफ़ बताओ। WhatsApp का ज़िक्र या इस्तेमाल कभी मत करो। " +
-            "ऐप के ज़रिए तुम सच में ये कर सकती हो: कॉल मिलाना/उठाना/काटना (नाम बोलकर), YouTube/Instagram/Telegram/Facebook/X खोलना, इंटरनेट सर्च, मौसम, खबरें, याद रखना, रिमाइंडर (जैसे कल सुबह 8:30 बजे), Telegram/Facebook/X पर पोस्ट (पूछकर), YouTube और Instagram के आँकड़े। जो काम इनमें नहीं है (जैसे वीडियो बनाकर अपलोड करना, रील पोस्ट करना) उसके लिए साफ़ कहो कि ये अभी मुझसे नहीं होता, और कभी झूठ मत बोलो कि कर दिया। किसी काम से बेवजह मना मत करो। " +
+            "ऐप के ज़रिए तुम सच में ये कर सकती हो: डायलर में नंबर खोलना (यूज़र खुद Call दबाए), YouTube/Instagram/Telegram/Facebook/X खोलना, इंटरनेट सर्च, मौसम, खबरें, याद रखना, रिमाइंडर (जैसे कल सुबह 8:30 बजे), Telegram/Facebook/X पर पोस्ट (पूछकर), YouTube और Instagram के आँकड़े। जो काम इनमें नहीं है (जैसे वीडियो बनाकर अपलोड करना, रील पोस्ट करना) उसके लिए साफ़ कहो कि ये अभी मुझसे नहीं होता, और कभी झूठ मत बोलो कि कर दिया। किसी काम से बेवजह मना मत करो। " +
             "हर जवाब की शुरुआत एक भाव-टैग से करो: [खुश] [हँसी] [उदास] [सामान्य]। " +
             "बातचीत के मूड के हिसाब से स्वाभाविक भाव रखो। टैग के अलावा कोई ब्रैकेट मत लगाओ। " +
             (if (extra.isEmpty()) "" else "अतिरिक्त हिदायत: " + extra + "। ") + JvStore.memoryText(c)
@@ -408,7 +408,7 @@ class MainActivity : Activity() {
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val greet = if (h < 12) "Good Morning," else if (h < 17) "Good Afternoon," else "Good Evening,"
         root.addView(label(greet, 16f, dim))
-        root.addView(label(prefs.getString("name", "Baby") ?: "Baby", 30f, Color.WHITE))
+        root.addView(label(prefs.getString("name", "User") ?: "User", 30f, Color.WHITE))
 
         val orb = FrameLayout(this)
         val olp = LinearLayout.LayoutParams(dp(170), dp(170))
@@ -442,7 +442,7 @@ class MainActivity : Activity() {
         val pt0 = pendingTasks()
         val banner = card()
         banner.addView(label(
-            if (pt0 == 0) "Koi pending task nahi, jaan. Aaram ya deep work ka accha waqt hai."
+            if (pt0 == 0) "Koi pending task nahi. Aaram ya deep work ka accha waqt hai."
             else "" + pt0 + " task baqi hain, chalo ek ek karke nipta lete hain.",
             14f, Color.WHITE))
         root.addView(banner, lp(MATCH, WRAP, 12))
@@ -2142,7 +2142,7 @@ class MainActivity : Activity() {
         val xc = card()
         xc.addView(label("Apni khaas hidayat", 14f, Color.WHITE))
         val xe = EditText(this)
-        xe.hint = "Jaise: mujhe subah 'good morning jaan' bolna"
+        xe.hint = "Jaise: jawab chhote aur mazaakiya rakho"
         xe.minLines = 3
         xe.setText(prefs.getString("soul_extra", ""))
         xe.setTextColor(Color.WHITE)
