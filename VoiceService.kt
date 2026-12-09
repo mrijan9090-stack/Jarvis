@@ -57,7 +57,7 @@ object JvEmo {
         val m = Regex("^\\s*[\\[(]([^\\])]{1,14})[\\])]\\s*").find(raw) ?: return Pair("normal", raw.trim())
         val t = m.groupValues[1].lowercase(Locale.getDefault())
         val e = when {
-            t.contains("प्यार") || t.contains("pyar") || t.contains("pyaar") -> "pyar"
+            t.contains("प्यार") || t.contains("pyar") || t.contains("pyaar") -> "normal"
             t.contains("खुश") || t.contains("khush") -> "khush"
             t.contains("हँस") || t.contains("हंस") || t.contains("hans") -> "hansi"
             t.contains("उदास") || t.contains("udas") -> "udas"
@@ -70,7 +70,7 @@ object JvEmo {
     }
 
     fun emoji(e: String): String = when (e) {
-        "pyar" -> "😍"
+        "pyar" -> ""
         "khush" -> "😊"
         "hansi" -> "😂"
         "udas" -> "😔"
@@ -82,7 +82,7 @@ object JvEmo {
 
     // ElevenLabs v3 ke audio tags
     fun tag(e: String): String = when (e) {
-        "pyar" -> "[whispers] "
+        "pyar" -> ""
         "khush" -> "[excited] "
         "hansi" -> "[laughs] "
         "udas" -> "[sad] [sighs] "
@@ -104,7 +104,7 @@ object JvEmo {
 
     // Gemini TTS ko style batane wali line
     fun gemLegacy(e: String): String = when (e) {
-        "pyar" -> "Say in a soft, sweet, loving voice of a cute young girl talking to her boyfriend on the phone: "
+        "pyar" -> "Say in a warm, clear, friendly conversational voice: "
         "khush" -> "Say cheerfully and excitedly: "
         "hansi" -> "Say while laughing happily, with real giggles: "
         "udas" -> "Say sadly, in a low, heavy voice: "
@@ -116,7 +116,7 @@ object JvEmo {
 
     // Naye Gemini 3.8: style alag, hansi/rona jaise tags text ke andar
     fun gemStyle(e: String): String = when (e) {
-        "pyar" -> "soft, sweet and loving, slightly whispery, like a cute young girl talking to her boyfriend, high pitch"
+        "pyar" -> "warm, clear and friendly conversational tone"
         "khush" -> "cheerful, excited and giggly, bright high pitch, smiling"
         "hansi" -> "laughing happily and playful, bright high pitch"
         "udas" -> "sad, low and heavy, slow"
@@ -141,7 +141,7 @@ object JvEmo {
         "hansi" -> 0.15f
         "udas" -> -0.15f
         "rona" -> -0.1f
-        "pyar" -> 0.03f
+        "pyar" -> 0f
         "shararat" -> 0.15f
         "naraz" -> -0.05f
         else -> 0f
@@ -152,7 +152,7 @@ object JvEmo {
         "hansi" -> 0.1f
         "udas" -> -0.15f
         "rona" -> -0.25f
-        "pyar" -> -0.1f
+        "pyar" -> 0f
         "shararat" -> 0.05f
         "naraz" -> 0.1f
         else -> 0f
@@ -166,7 +166,7 @@ object JvEmo {
             "rona" -> 0.3
             "shararat" -> 0.35
             "naraz" -> 0.35
-            "pyar" -> 0.55
+            "pyar" -> 0.5
             else -> 0.5
         }
         val sy = when (e) {
@@ -176,7 +176,7 @@ object JvEmo {
             "rona" -> 0.7
             "shararat" -> 0.6
             "naraz" -> 0.65
-            "pyar" -> 0.45
+            "pyar" -> 0.3
             else -> 0.3
         }
         return JSONObject().put("stability", st).put("similarity_boost", 0.8).put("style", sy).put("use_speaker_boost", true)
