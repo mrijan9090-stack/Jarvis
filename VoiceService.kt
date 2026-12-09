@@ -1016,43 +1016,53 @@ object JvSocial {
 
     fun ytUpload(c: Context, videoUri: Uri, title: String, description: String): String {
         val token = ytToken(c) ?: return "Pehle Social Manager mein YouTube connect karo."
-        val size = c.contentResolver.openAssetFileDescriptor(videoUri, "r")?.use { it.length } ?: -1L
-        if (size <= 0L) return "Video file ka size read nahi hua."
-        val metadata = JSONObject()
-            .put("snippet", JSONObject().put("title", title.take(100)).put("description", description.take(5000)).put("categoryId", "22"))
-            .put("status", JSONObject().put("privacyStatus", "private"))
-        val init = URL("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status").openConnection() as HttpURLConnection
-        init.requestMethod = "POST"
-        init.connectTimeout = 30000
-        init.readTimeout = 30000
-        init.doOutput = true
-        init.setRequestProperty("Authorization", "Bearer " + token)
-        init.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-        init.setRequestProperty("X-Upload-Content-Type", "video/mp4")
-        init.setRequestProperty("X-Upload-Content-Length", size.toString())
-        init.outputStream.use { it.write(metadata.toString().toByteArray(Charsets.UTF_8)) }
-        val code = init.responseCode
-        val uploadUrl = init.getHeaderField("Location")
-        val initBody = (if (code in 200..299) init.inputStream else init.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-        init.disconnect()
-        if (code !in 200..299 || uploadUrl.isNullOrEmpty()) return "YouTube upload session nahi bani ($code): " + initBody.take(180)
-        val put = URL(uploadUrl).openConnection() as HttpURLConnection
-        put.requestMethod = "PUT"
-        put.connectTimeout = 30000
-        put.readTimeout = 180000
-        put.doOutput = true
-        put.setRequestProperty("Content-Type", "video/mp4")
-        put.setFixedLengthStreamingMode(size)
-        c.contentResolver.openInputStream(videoUri)?.use { input ->
-            put.outputStream.use { output -> input.copyTo(output, 1024 * 256) }
-        } ?: return "Selected video file open nahi hui."
-        val resultCode = put.responseCode
-        val resultBody = (if (resultCode in 200..299) put.inputStream else put.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-        put.disconnect()
-        return if (resultCode in 200..299) {
-            val id = JSONObject(resultBody).optString("id")
-            "Video YouTube par PRIVATE upload ho gayi. Video ID: " + id + ". Public karne se pehle YouTube Studio mein check karo."
-        } else "YouTube upload fail ($resultCode): " + resultBody.take(220)
+        val staged = File(c.cacheDir, "yt_upload_" + System.currentTimeMillis() + ".mp4")
+        try {
+            c.contentResolver.openInputStream(videoUri)?.use { input ->
+                staged.outputStream().use { output -> input.copyTo(output, 1024 * 256) }
+            } ?: return "Selected video file open nahi hui."
+            val size = staged.length()
+            if (size <= 0L) return "Video file khali hai ya read nahi hui."
+            val metadata = JSONObject()
+                .put("snippet", JSONObject().put("title", title.take(100)).put("description", description.take(5000)).put("categoryId", "22"))
+                .put("status", JSONObject().put("privacyStatus", "private"))
+            val init = URL("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status").openConnection() as HttpURLConnection
+            init.requestMethod = "POST"
+            init.connectTimeout = 30000
+            init.readTimeout = 30000
+            init.doOutput = true
+            init.setRequestProperty("Authorization", "Bearer " + token)
+            init.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            init.setRequestProperty("X-Upload-Content-Type", "video/mp4")
+            init.setRequestProperty("X-Upload-Content-Length", size.toString())
+            init.outputStream.use { it.write(metadata.toString().toByteArray(Charsets.UTF_8)) }
+            val code = init.responseCode
+            val uploadUrl = init.getHeaderField("Location")
+            val initBody = (if (code in 200..299) init.inputStream else init.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+            init.disconnect()
+            if (code !in 200..299 || uploadUrl.isNullOrEmpty()) return "YouTube upload session nahi bani ($code): " + initBody.take(180)
+            val put = URL(uploadUrl).openConnection() as HttpURLConnection
+            put.requestMethod = "PUT"
+            put.connectTimeout = 30000
+            put.readTimeout = 180000
+            put.doOutput = true
+            put.setRequestProperty("Content-Type", "video/mp4")
+            put.setFixedLengthStreamingMode(size)
+            staged.inputStream().use { input ->
+                put.outputStream.use { output -> input.copyTo(output, 1024 * 256) }
+            }
+            val resultCode = put.responseCode
+            val resultBody = (if (resultCode in 200..299) put.inputStream else put.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+            put.disconnect()
+            return if (resultCode in 200..299) {
+                val id = JSONObject(resultBody).optString("id")
+                "Video YouTube par PRIVATE upload ho gayi. Video ID: " + id + ". Public karne se pehle YouTube Studio mein check karo."
+            } else "YouTube upload fail ($resultCode): " + resultBody.take(220)
+        } catch (e: Exception) {
+            return "YouTube upload error: " + (e.message ?: "unknown error").take(180)
+        } finally {
+            staged.delete()
+        }
     }
 
     fun ytSummary(c: Context, short: Boolean): String {
