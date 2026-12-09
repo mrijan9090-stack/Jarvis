@@ -701,12 +701,11 @@ class MainActivity : Activity() {
     private fun callCard(): LinearLayout {
         val c = card()
         c.addView(label("Call Management", 14f, Color.WHITE))
-        c.addView(label("Bolo: '[naam] ko call karo', 'call uthao', 'call kaat do'. Aane wali call ka naam bhi bolegi. Contacts Hindi ya Roman jaise phone mein hain, waise hi naam bolna.", 12f, dim), lp(WRAP, WRAP, 4))
+        c.addView(label("Bolo: '[naam] ko call karo'. Jarvis number dialer mein kholega; call sirf tumhare Call button dabane par lagegi. Contacts ki ijazat optional hai.", 12f, dim), lp(WRAP, WRAP, 4))
         val b = btn("Call/Contacts/Calendar ijazat do", cyan, dark)
         b.setOnClickListener {
             requestPermissions(arrayOf(
                 Manifest.permission.READ_CONTACTS,
-                Manifest.permission.CALL_PHONE,
                 Manifest.permission.READ_PHONE_STATE,
                 Manifest.permission.ANSWER_PHONE_CALLS,
                 Manifest.permission.READ_CALENDAR
@@ -2157,8 +2156,7 @@ class MainActivity : Activity() {
         ) l.add(Manifest.permission.POST_NOTIFICATIONS)
         // call, contacts, calendar: shuru mein hi maang lo, taake awaaz se call lag sake
         val more = listOf(
-            Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE,
-            Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.READ_CONTACTS, Manifest.permission.READ_PHONE_STATE,
             Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.READ_CALENDAR
         )
         for (pm in more) {
