@@ -15,6 +15,19 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.media.MediaMuxer
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaPlayer
@@ -37,6 +50,7 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
+import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import org.json.JSONArray
 import org.json.JSONObject
@@ -56,7 +70,7 @@ object JvEmo {
         val m = Regex("^\\s*[\\[(]([^\\])]{1,14})[\\])]\\s*").find(raw) ?: return Pair("normal", raw.trim())
         val t = m.groupValues[1].lowercase(Locale.getDefault())
         val e = when {
-            t.contains("प्यार") || t.contains("pyar") || t.contains("pyaar") -> "normal"
+            t.contains("प्यार") || t.contains("pyar") || t.contains("pyaar") -> "pyar"
             t.contains("खुश") || t.contains("khush") -> "khush"
             t.contains("हँस") || t.contains("हंस") || t.contains("hans") -> "hansi"
             t.contains("उदास") || t.contains("udas") -> "udas"
@@ -69,7 +83,7 @@ object JvEmo {
     }
 
     fun emoji(e: String): String = when (e) {
-        "pyar" -> ""
+        "pyar" -> "😍"
         "khush" -> "😊"
         "hansi" -> "😂"
         "udas" -> "😔"
@@ -81,7 +95,7 @@ object JvEmo {
 
     // ElevenLabs v3 ke audio tags
     fun tag(e: String): String = when (e) {
-        "pyar" -> ""
+        "pyar" -> "[whispers] "
         "khush" -> "[excited] "
         "hansi" -> "[laughs] "
         "udas" -> "[sad] [sighs] "
@@ -103,26 +117,26 @@ object JvEmo {
 
     // Gemini TTS ko style batane wali line
     fun gemLegacy(e: String): String = when (e) {
-        "pyar" -> "Say in a warm, clear, friendly conversational voice: "
+        "pyar" -> "Say in a soft, sweet, loving voice of a cute young girl talking to her boyfriend on the phone: "
         "khush" -> "Say cheerfully and excitedly: "
         "hansi" -> "Say while laughing happily, with real giggles: "
         "udas" -> "Say sadly, in a low, heavy voice: "
         "rona" -> "Say in a tearful, sobbing, broken voice, as if crying: "
         "shararat" -> "Say playfully and mischievously, teasing: "
         "naraz" -> "Say sounding annoyed and sulking: "
-        else -> "Say in a clear, friendly, natural conversational voice: "
+        else -> "Say in a cute, bright, happy, smiling young girl's natural voice, like a real girl chatting on a phone call: "
     }
 
     // Naye Gemini 3.8: style alag, hansi/rona jaise tags text ke andar
     fun gemStyle(e: String): String = when (e) {
-        "pyar" -> "warm, clear and friendly conversational tone"
+        "pyar" -> "soft, sweet and loving, slightly whispery, like a cute young girl talking to her boyfriend, high pitch"
         "khush" -> "cheerful, excited and giggly, bright high pitch, smiling"
         "hansi" -> "laughing happily and playful, bright high pitch"
         "udas" -> "sad, low and heavy, slow"
         "rona" -> "tearful and sobbing, broken voice, slow"
         "shararat" -> "playful, teasing and mischievous, bright high pitch, smiling"
-        "naraz" -> "calmly firm and mildly annoyed"
-        else -> "clear, friendly, warm and natural conversational voice"
+        "naraz" -> "annoyed and sulking, cute"
+        else -> "cute, bright, happy young girl, warm, natural and conversational, smiling while speaking, slightly high pitch"
     }
 
     fun gemTag(e: String): String = when (e) {
@@ -140,7 +154,7 @@ object JvEmo {
         "hansi" -> 0.15f
         "udas" -> -0.15f
         "rona" -> -0.1f
-        "pyar" -> 0f
+        "pyar" -> 0.03f
         "shararat" -> 0.15f
         "naraz" -> -0.05f
         else -> 0f
@@ -151,7 +165,7 @@ object JvEmo {
         "hansi" -> 0.1f
         "udas" -> -0.15f
         "rona" -> -0.25f
-        "pyar" -> 0f
+        "pyar" -> -0.1f
         "shararat" -> 0.05f
         "naraz" -> 0.1f
         else -> 0f
@@ -165,7 +179,7 @@ object JvEmo {
             "rona" -> 0.3
             "shararat" -> 0.35
             "naraz" -> 0.35
-            "pyar" -> 0.5
+            "pyar" -> 0.55
             else -> 0.5
         }
         val sy = when (e) {
@@ -175,7 +189,7 @@ object JvEmo {
             "rona" -> 0.7
             "shararat" -> 0.6
             "naraz" -> 0.65
-            "pyar" -> 0.3
+            "pyar" -> 0.45
             else -> 0.3
         }
         return JSONObject().put("stability", st).put("similarity_boost", 0.8).put("style", sy).put("use_speaker_boost", true)
@@ -221,12 +235,12 @@ object JvGem {
     private fun save(c: Context, audio: ByteArray, rate: Int): File {
         val isWav = audio.size > 12 && audio[0] == 'R'.code.toByte() && audio[1] == 'I'.code.toByte() &&
             audio[2] == 'F'.code.toByte() && audio[3] == 'F'.code.toByte()
-        val f = File(c.cacheDir, "jv_gem.wav")
+        val f = File(c.cacheDir, "jv_gem_" + System.nanoTime() + ".wav")
         f.writeBytes(if (isWav) audio else wavOf(audio, rate))
         return f
     }
 
-    fun synth(c: Context, text: String, e: String): Pair<File?, String> {
+    fun synth(c: Context, text: String, e: String, withTag: Boolean = true): Pair<File?, String> {
         val p = c.getSharedPreferences("jv", Context.MODE_PRIVATE)
         val key = p.getString("key_gemini", "") ?: ""
         if (key.length < 20) return Pair(null, "Pehle Gemini key daalo")
@@ -237,7 +251,7 @@ object JvGem {
             val skip1 = System.currentTimeMillis() < p.getLong("gem_skip1", 0L)
             for (m in (if (skip1) emptyList<String>() else listOf("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"))) {
                 val ann = JSONObject().put("type", "speech_metadata").put("style", JvEmo.gemStyle(e))
-                val item = JSONObject().put("type", "text").put("text", JvEmo.gemTag(e) + text)
+                val item = JSONObject().put("type", "text").put("text", (if (withTag) JvEmo.gemTag(e) else "") + text)
                     .put("annotations", JSONArray().put(ann))
                 val body = JSONObject()
                     .put("model", m)
@@ -293,6 +307,261 @@ object JvGem {
             return Pair(null, lastErr)
         } catch (ex: Exception) {
             return Pair(null, "Gemini masla: " + ex.message)
+        }
+    }
+}
+
+// ---------------------------------------------------------------
+// Video banana: voiceover + captions -> MP4 (H.264 + AAC), bina kisi library ke
+// ---------------------------------------------------------------
+object JvVideo {
+    private const val W = 720
+    private const val H = 1280
+    private const val FPS = 5
+
+    private fun frameBitmap(text: String, idx: Int): Bitmap {
+        val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = LinearGradient(0f, 0f, 0f, H.toFloat(), Color.parseColor("#02120c"), Color.parseColor("#0a3d2c"), Shader.TileMode.CLAMP)
+        cv.drawRect(0f, 0f, W.toFloat(), H.toFloat(), p)
+        p.shader = null
+        p.color = Color.parseColor("#19f5a0")
+        p.alpha = 90
+        cv.drawCircle(W / 2f, 300f, 140f + (idx % 3) * 6f, p)
+        val tp = TextPaint(Paint.ANTI_ALIAS_FLAG)
+        tp.color = Color.WHITE
+        tp.textSize = 52f
+        val layout = StaticLayout.Builder.obtain(text, 0, text.length, tp, W - 120)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER).build()
+        cv.save()
+        cv.translate(60f, (H - layout.height) / 2f + 120f)
+        layout.draw(cv)
+        cv.restore()
+        return bmp
+    }
+
+    private fun toYuv(bmp: Bitmap, semi: Boolean): ByteArray {
+        val px = IntArray(W * H)
+        bmp.getPixels(px, 0, W, 0, 0, W, H)
+        val out = ByteArray(W * H * 3 / 2)
+        var yi = 0
+        for (j in 0 until H) {
+            for (i in 0 until W) {
+                val c = px[j * W + i]
+                val r = (c shr 16) and 0xff
+                val g = (c shr 8) and 0xff
+                val b = c and 0xff
+                out[yi++] = (((66 * r + 129 * g + 25 * b + 128) shr 8) + 16).coerceIn(0, 255).toByte()
+            }
+        }
+        var ui = W * H
+        val vBase = W * H + (W / 2) * (H / 2)
+        var k = 0
+        var j = 0
+        while (j < H) {
+            var i = 0
+            while (i < W) {
+                val c = px[j * W + i]
+                val r = (c shr 16) and 0xff
+                val g = (c shr 8) and 0xff
+                val b = c and 0xff
+                val u = (((-38 * r - 74 * g + 112 * b + 128) shr 8) + 128).coerceIn(0, 255).toByte()
+                val v = (((112 * r - 94 * g - 18 * b + 128) shr 8) + 128).coerceIn(0, 255).toByte()
+                if (semi) {
+                    out[ui++] = u
+                    out[ui++] = v
+                } else {
+                    out[W * H + k] = u
+                    out[vBase + k] = v
+                    k++
+                }
+                i += 2
+            }
+            j += 2
+        }
+        return out
+    }
+
+    private fun videoEncoder(vf: MediaFormat): Pair<MediaCodec, Boolean> {
+        var semi = true
+        var enc = MediaCodec.createEncoderByType("video/avc")
+        try {
+            vf.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar)
+            enc.configure(vf, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        } catch (e: Exception) {
+            enc.release()
+            enc = MediaCodec.createEncoderByType("video/avc")
+            semi = false
+            vf.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar)
+            enc.configure(vf, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        }
+        return Pair(enc, semi)
+    }
+
+    // sahi hone par null, warna galti ka matlab
+    fun make(wav: File, script: String, out: File, progress: (String) -> Unit): String? {
+        var venc: MediaCodec? = null
+        var aenc: MediaCodec? = null
+        var mux: MediaMuxer? = null
+        var started = false
+        try {
+            val bytes = wav.readBytes()
+            if (bytes.size < 200) return "Voiceover file khali hai"
+            val rate = ByteBuffer.wrap(bytes, 24, 4).order(ByteOrder.LITTLE_ENDIAN).int
+            val pcm = bytes.copyOfRange(44, bytes.size)
+            val durSec = pcm.size / 2.0 / rate
+            val frames = Math.max(FPS, (durSec * FPS).toInt() + FPS)
+            var lines = script.split(Regex("(?<=[।.!?])\\s+")).map { it.trim() }.filter { it.isNotEmpty() }
+            if (lines.isEmpty()) lines = listOf(script.trim())
+
+            val vf = MediaFormat.createVideoFormat("video/avc", W, H)
+            vf.setInteger(MediaFormat.KEY_BIT_RATE, 1200000)
+            vf.setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
+            vf.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
+            val vp = videoEncoder(vf)
+            val v = vp.first
+            val semi = vp.second
+            venc = v
+            v.start()
+
+            val af = MediaFormat.createAudioFormat("audio/mp4a-latm", rate, 1)
+            af.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+            af.setInteger(MediaFormat.KEY_BIT_RATE, 64000)
+            af.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+            val a = MediaCodec.createEncoderByType("audio/mp4a-latm")
+            a.configure(af, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            aenc = a
+            a.start()
+
+            if (out.exists()) out.delete()
+            val m = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            mux = m
+
+            var vTrack = -1
+            var aTrack = -1
+            var vFmt = false
+            var aFmt = false
+            var vDone = false
+            var aDone = false
+            var vIn = 0
+            var vInDone = false
+            var aPos = 0
+            var aInDone = false
+            var curCap = -1
+            var curYuv = ByteArray(0)
+            val t0 = System.currentTimeMillis()
+            var lastPct = -1
+
+            fun drain(c: MediaCodec, video: Boolean) {
+                val info = MediaCodec.BufferInfo()
+                while (true) {
+                    if (((video && vFmt) || (!video && aFmt)) && !started) return
+                    val idx = c.dequeueOutputBuffer(info, 0)
+                    if (idx == MediaCodec.INFO_TRY_AGAIN_LATER) return
+                    if (idx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        val tr = m.addTrack(c.outputFormat)
+                        if (video) {
+                            vTrack = tr
+                            vFmt = true
+                        } else {
+                            aTrack = tr
+                            aFmt = true
+                        }
+                        if (vFmt && aFmt && !started) {
+                            m.start()
+                            started = true
+                        }
+                        continue
+                    }
+                    if (idx < 0) continue
+                    val buf = c.getOutputBuffer(idx)
+                    if ((info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) info.size = 0
+                    if (info.size > 0 && buf != null && started) {
+                        buf.position(info.offset)
+                        buf.limit(info.offset + info.size)
+                        m.writeSampleData(if (video) vTrack else aTrack, buf, info)
+                    }
+                    c.releaseOutputBuffer(idx, false)
+                    if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                        if (video) vDone = true else aDone = true
+                        return
+                    }
+                }
+            }
+
+            while (!(vDone && aDone)) {
+                if (System.currentTimeMillis() - t0 > 600000L) return "Video banane mein bahut der lag gayi"
+                if (!vInDone) {
+                    val idx = v.dequeueInputBuffer(0)
+                    if (idx >= 0) {
+                        if (vIn >= frames) {
+                            v.queueInputBuffer(idx, 0, 0, vIn * 1000000L / FPS, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            vInDone = true
+                        } else {
+                            val cap = Math.min(lines.size - 1, vIn * lines.size / frames)
+                            if (cap != curCap) {
+                                curCap = cap
+                                val bmp = frameBitmap(lines[cap], vIn)
+                                curYuv = toYuv(bmp, semi)
+                                bmp.recycle()
+                            }
+                            val ib = v.getInputBuffer(idx)
+                            if (ib == null || ib.capacity() < curYuv.size) return "Is phone ka video encoder nahi chal paya"
+                            ib.clear()
+                            ib.put(curYuv)
+                            v.queueInputBuffer(idx, 0, curYuv.size, vIn * 1000000L / FPS, 0)
+                            vIn++
+                            val pct = vIn * 100 / frames
+                            if (pct / 10 != lastPct / 10) {
+                                lastPct = pct
+                                progress("Video ban raha hai: " + pct + "%")
+                            }
+                        }
+                    }
+                }
+                if (!aInDone) {
+                    val idx = a.dequeueInputBuffer(0)
+                    if (idx >= 0) {
+                        val ib = a.getInputBuffer(idx)
+                        if (aPos >= pcm.size || ib == null) {
+                            a.queueInputBuffer(idx, 0, 0, aPos / 2 * 1000000L / rate, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            aInDone = true
+                        } else {
+                            val nn = Math.min(4096, pcm.size - aPos)
+                            ib.clear()
+                            ib.put(pcm, aPos, nn)
+                            a.queueInputBuffer(idx, 0, nn, aPos / 2 * 1000000L / rate, 0)
+                            aPos += nn
+                        }
+                    }
+                }
+                drain(v, true)
+                drain(a, false)
+                Thread.sleep(1)
+            }
+            return null
+        } catch (ex: Exception) {
+            return "Video banane mein galti: " + ex.message
+        } finally {
+            try {
+                if (started) mux?.stop()
+            } catch (e: Exception) {
+            }
+            try {
+                mux?.release()
+            } catch (e: Exception) {
+            }
+            try {
+                venc?.stop()
+                venc?.release()
+            } catch (e: Exception) {
+            }
+            try {
+                aenc?.stop()
+                aenc?.release()
+            } catch (e: Exception) {
+            }
         }
     }
 }
@@ -547,30 +816,61 @@ object JvActions {
         return null
     }
 
-    // ---------- calls: always open dialer; user must tap Call ----------
+    // ---------- calls ----------
+    // sidhi call lagi to true, warna dialer khola gaya to false
     private fun placeCall(c: Context, num: String): Boolean {
-        launch(c, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(num))))
-        return false
+        if (!hasPerm(c, Manifest.permission.CALL_PHONE)) {
+            launch(c, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(num))))
+            return false
+        }
+        return try {
+            val tm = c.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+            tm.placeCall(Uri.fromParts("tel", num, null), Bundle())
+            true
+        } catch (e: Exception) {
+            launch(c, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(num))))
+            false
+        }
     }
 
+    private fun answerCall(c: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 26 || !hasPerm(c, Manifest.permission.ANSWER_PHONE_CALLS)) return false
+        return try {
+            val tm = c.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+            tm.acceptRingingCall()
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun rejectCall(c: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 28 || !hasPerm(c, Manifest.permission.ANSWER_PHONE_CALLS)) return false
+        return try {
+            val tm = c.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+            tm.endCall()
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    // call uthao / kaat do
     fun callControl(c: Context, t: String): String? {
-        if (!has(t, CALLW)) return null
-        val intentWords = listOf("call", "कॉल", "करो", "karo", "कर", "kar", "लगाओ", "lagao", "मिलाओ", "milao", "dial", "डायल")
-        if (!has(t, intentWords)) return null
-        val name = strip(t, CALLW + intentWords + listOf("को", "ko", "कृपया", "please", "number", "नंबर"))
-        if (name.isEmpty()) return "Kis contact ya number ko dialer mein kholna hai?"
-        val digits = name.filter { it.isDigit() }
-        if (digits.length >= 6 && digits.length >= name.replace(" ", "").length - 2) {
-            placeCall(c, digits)
-            return "Number dialer mein khol diya hai. Check karke Call button khud dabao."
+        val ans = listOf("uth", "उठा", "receive", "रिसीव", "ले लो")
+        val rej = listOf("kaat", "काट", "cut", "कट", "reject", "रिजेक्ट", "डिसकनेक्ट")
+        val bareAns = listOf("उठा लो", "उठाओ", "utha lo", "uthao")
+        val bareRej = listOf("काट दो", "कट कर दो", "kaat do", "काटो")
+        val isAns = (has(t, CALLW) && has(t, ans)) || has(t, bareAns)
+        val isRej = (has(t, CALLW) && has(t, rej)) || has(t, bareRej)
+        if (isAns) {
+            return if (answerCall(c)) "ठीक है बेबी, कॉल उठा ली।"
+            else "बेबी, कॉल उठाने के लिए Profile में कॉल की इजाज़त दो।"
         }
-        if (!hasPerm(c, Manifest.permission.READ_CONTACTS)) {
-            return "Contact ka naam dhoondhne ke liye Contacts permission chahiye. Number bol kar bhi dialer khol sakte ho."
+        if (isRej) {
+            return if (rejectCall(c)) "ठीक है बेबी, कॉल काट दी।"
+            else "बेबी, कॉल काटने के लिए Profile में कॉल की इजाज़त दो।"
         }
-        val found = lookup(c, name)
-        if (found == null) return "Is naam ka contact nahi mila. Number bol kar try karo."
-        placeCall(c, found.second)
-        return found.first + " ka number dialer mein khol diya hai. Check karke Call button khud dabao."
+        return null
     }
 
     // ---------- YouTube channel stats (YouTube Data API key chahiye) ----------
@@ -586,7 +886,7 @@ object JvActions {
                 val r = try {
                     JvSocial.ytSummary(c, true)
                 } catch (e: Exception) {
-                    "YouTube से जुड़ने में गड़बड़ है।"
+                    "बेबी, YouTube से जुड़ने में गड़बड़ है।"
                 }
                 Handler(Looper.getMainLooper()).post { cb(r) }
             }.start()
@@ -595,7 +895,7 @@ object JvActions {
         val key = p.getString("yt_key", "") ?: ""
         var ch = (p.getString("yt_channel", "") ?: "").trim()
         if (key.length < 20 || ch.isEmpty()) {
-            cb("पहले AI Core में YouTube API key और चैनल का नाम डालो।")
+            cb("बेबी, पहले AI Core में YouTube API key और चैनल का नाम डालो।")
             return
         }
         Thread {
@@ -611,17 +911,17 @@ object JvActions {
                 val txt = stream.bufferedReader().use { it.readText() }
                 if (code in 200..299) {
                     val items = JSONObject(txt).optJSONArray("items")
-                    if (items == null || items.length() == 0) "यह चैनल नहीं मिला। नाम चेक करो।"
+                    if (items == null || items.length() == 0) "बेबी, यह चैनल नहीं मिला। नाम चेक करो।"
                     else {
                         val o = items.getJSONObject(0)
                         val title = o.getJSONObject("snippet").optString("title")
                         val st = o.getJSONObject("statistics")
-                        "" + title + " के " + st.optString("subscriberCount", "?") + " सब्सक्राइबर, " +
+                        "बेबी, " + title + " के " + st.optString("subscriberCount", "?") + " सब्सक्राइबर, " +
                             st.optString("viewCount", "?") + " व्यूज़ और " + st.optString("videoCount", "?") + " वीडियो हैं।"
                     }
-                } else "YouTube API ने मना कर दिया (" + code + "), key चेक करो।"
+                } else "बेबी, YouTube API ने मना कर दिया (" + code + "), key चेक करो।"
             } catch (e: Exception) {
-                "नेट में कुछ गड़बड़ है।"
+                "बेबी, नेट में कुछ गड़बड़ है।"
             }
             Handler(Looper.getMainLooper()).post { cb(reply) }
         }.start()
@@ -665,9 +965,29 @@ object JvActions {
                 val r = try {
                     JvSocial.igStats(c)
                 } catch (e: Exception) {
-                    "इंस्टाग्राम से जुड़ने में गड़बड़ है।"
+                    "बेबी, इंस्टाग्राम से जुड़ने में गड़बड़ है।"
                 }
                 Handler(Looper.getMainLooper()).post { cb(r, "") }
+            }.start()
+            return true
+        }
+        if (has(t, listOf("स्क्रिप्ट", "script")) && has(t, listOf("लिख", "likh", "बना", "bana"))) {
+            Thread {
+                val r = try {
+                    JvWeb.llm(
+                        c,
+                        "Tum ek Hindi comedy YouTube writer ho. Devanagari Hindi mein likho. Format bilkul aisa: TITLE: ... DESCRIPTION: ... TAGS: ... THUMBNAIL: ... SCRIPT: ... " +
+                            "SCRIPT voiceover ke liye 150 se 200 shabd ka ho: shuru mein hook, beech mein 3 chhote mazaakiya moments, aakhir mein punchline aur subscribe line. Koi ashleel ya nafrat wali baat nahi.",
+                        "Topic: " + raw, 1400
+                    )
+                } catch (e: Exception) {
+                    ""
+                }
+                if (r.isNotEmpty()) c.getSharedPreferences("jv", Context.MODE_PRIVATE).edit().putString("last_script", r).apply()
+                val title = Regex("TITLE:\\s*(.*)").find(r)?.groupValues?.get(1)?.trim() ?: ""
+                Handler(Looper.getMainLooper()).post {
+                    cb(if (r.isEmpty()) "जान, स्क्रिप्ट नहीं बन पाई।" else "जान, स्क्रिप्ट तैयार है: " + title + "। Studio में पूरी देख लो।", "")
+                }
             }.start()
             return true
         }
@@ -703,9 +1023,10 @@ object JvActions {
     fun handle(c: Context, raw: String): String? {
         val t = raw.lowercase(Locale.getDefault())
 
-        if (has(t, WA)) return "मैं WhatsApp को हाथ नहीं लगाऊँगी, तुमने मना किया है।"
-        val callReply = callControl(c, t)
-        if (callReply != null) return callReply
+        if (has(t, WA)) return "बेबी, मैं WhatsApp को हाथ नहीं लगाऊँगी, तुमने मना किया है।"
+
+        val cc = callControl(c, t)
+        if (cc != null) return cc
 
         if (has(t, listOf("याद रख", "yaad rakh"))) {
             var content = raw
@@ -715,21 +1036,21 @@ object JvActions {
             content = content.replace("कि ", " ").replace(" ki ", " ").trim()
             if (content.length > 2) {
                 JvStore.addMem(c, content)
-                return "ठीक है, याद रख लिया।"
+                return "ठीक है जान, मैं याद रखूँगी।"
             }
         }
 
         if (has(t, listOf("टाइम क्या", "समय क्या", "कितने बजे", "kitne baje", "what time", "आज की तारीख", "तारीख क्या", "आज कौन सा दिन"))) {
             val f = SimpleDateFormat("hh:mm a, EEEE, d MMMM yyyy", Locale("hi", "IN"))
-            return "अभी " + f.format(Date()) + " हुआ है।"
+            return "जान, अभी " + f.format(Date()) + " हुआ है।"
         }
 
         if (has(t, listOf("याद दिला", "yaad dila", "reminder", "रिमाइंडर", "अलार्म", "alarm"))) {
             val at = JvRemind.parseTime(raw)
-            if (at == null) return "किस समय याद दिलाऊँ? जैसे: कल सुबह 8:30 बजे।"
+            if (at == null) return "किस समय याद दिलाऊँ जान? जैसे: कल सुबह 8:30 बजे।"
             JvRemind.add(c, raw.trim(), at)
             val f = SimpleDateFormat("EEEE d MMMM, hh:mm a", Locale("hi", "IN"))
-            return "ठीक है, " + f.format(Date(at)) + " पर याद दिला दूँगी।"
+            return "ठीक है जान, " + f.format(Date(at)) + " पर याद दिला दूँगी।"
         }
 
         val verbOpen = has(t, OPEN)
@@ -746,7 +1067,7 @@ object JvActions {
         for (s in sites) {
             if (verbOpen && has(t, s.first)) {
                 openApp(c, s.second, null)
-                return "ठीक है " + s.third + " खोल रही हूँ।"
+                return "ठीक है बेबी, " + s.third + " खोल रही हूँ।"
             }
         }
 
@@ -757,7 +1078,7 @@ object JvActions {
             val q = strip(t, yt + searchW)
             return if (q.isEmpty()) {
                 openApp(c, "https://www.youtube.com", "com.google.android.youtube")
-                "ठीक है यूट्यूब खोल रही हूँ।"
+                "ठीक है बेबी, यूट्यूब खोल रही हूँ।"
             } else {
                 youtube(c, q)
                 "यूट्यूब पर " + q + " ढूँढ रही हूँ।"
@@ -787,7 +1108,7 @@ object JvActions {
             for (a in apps) {
                 if (has(t, a.first)) {
                     openApp(c, a.second, a.third)
-                    return "ठीक है खोल रही हूँ।"
+                    return "ठीक है बेबी, खोल रही हूँ।"
                 }
             }
         }
@@ -795,19 +1116,19 @@ object JvActions {
         // call karna
         if (has(t, CALLW) && has(t, listOf("को", "ko", "लगा", "lagao", "karo", "करो", "kar", "dial", "मिला", "milao"))) {
             val name = strip(t, CALLW + listOf("dial", "मिलाओ", "milao", "मिला"))
-            if (name.isEmpty()) return "किसे कॉल करूँ?"
+            if (name.isEmpty()) return "किसे कॉल करूँ बेबी?"
             val digits = name.filter { it.isDigit() }
             if (digits.length >= 6 && digits.length >= name.replace(" ", "").length - 2) {
-                placeCall(c, digits)
-                return "Number dialer mein khol diya hai. Number check karke Call button tum khud dabao."
+                return if (placeCall(c, digits)) "ठीक है बेबी, नंबर मिला रही हूँ।"
+                else "बेबी, कॉल की इजाज़त नहीं है, इसलिए डायलर खोल दिया है। हरा बटन दबा दो।"
             }
             val found = lookup(c, name)
             if (found != null) {
-                placeCall(c, found.second)
-                return found.first + " ka number dialer mein khol diya hai. Check karke Call button tum khud dabao."
+                return if (placeCall(c, found.second)) "ठीक है बेबी, " + found.first + " को कॉल लगा रही हूँ।"
+                else "बेबी, कॉल की इजाज़त नहीं है, इसलिए " + found.first + " का नंबर डायलर में खोल दिया है। हरा बटन दबा दो।"
             }
             return if (!hasPerm(c, Manifest.permission.READ_CONTACTS))
-                "कॉन्टैक्ट्स की इजाज़त दो, Profile में कॉल सेक्शन में।"
+                "बेबी, कॉन्टैक्ट्स की इजाज़त दो, Profile में कॉल सेक्शन में।"
             else "मुझे " + name + " नाम का कॉन्टैक्ट नहीं मिला। नंबर बोलकर भी कॉल कर सकती हूँ।"
         }
         return null
@@ -867,17 +1188,6 @@ object JvSocial {
         return if (r.first in 200..299) "फेसबुक पेज पर पोस्ट कर दिया।" else "फेसबुक ने मना किया (" + r.first + "): " + r.second.take(120)
     }
 
-    fun facebookVideo(c: Context, videoUrl: String, caption: String): String {
-        val page = g(c, "fb_page")
-        val tok = g(c, "fb_token")
-        if (page.isEmpty() || tok.isEmpty()) return "Pehle Social Manager mein Facebook Page ID aur Page token save karo."
-        if (!videoUrl.startsWith("https://")) return "Facebook video ke liye public HTTPS video URL zaroori hai."
-        val r = http("POST", "https://graph.facebook.com/" + page + "/videos", FORM,
-            form(mapOf("file_url" to videoUrl, "description" to caption, "access_token" to tok)))
-        return if (r.first in 200..299) "Facebook Page video upload request successful. Page par status check karo."
-            else "Facebook video upload nahi hui (" + r.first + "): " + r.second.take(180)
-    }
-
     fun instagram(c: Context, imageUrl: String, caption: String): String {
         val user = g(c, "ig_user")
         val tok = g(c, "ig_token")
@@ -890,32 +1200,6 @@ object JvSocial {
         val r2 = http("POST", "https://graph.facebook.com/" + user + "/media_publish", FORM,
             form(mapOf("creation_id" to id, "access_token" to tok)))
         return if (r2.first in 200..299) "इंस्टाग्राम पर पोस्ट कर दिया।" else "इंस्टाग्राम publish नहीं हुआ (" + r2.first + "): " + r2.second.take(120)
-    }
-
-
-    fun instagramReel(c: Context, videoUrl: String, caption: String): String {
-        val user = g(c, "ig_user")
-        val tok = g(c, "ig_token")
-        if (user.isEmpty() || tok.isEmpty()) return "Pehle Social Manager mein Instagram user ID aur token save karo."
-        if (!videoUrl.startsWith("https://")) return "Reel ke liye public HTTPS video URL zaroori hai."
-        val created = http("POST", "https://graph.facebook.com/" + user + "/media", FORM,
-            form(mapOf("media_type" to "REELS", "video_url" to videoUrl, "caption" to caption, "access_token" to tok)))
-        if (created.first !in 200..299) return "Instagram Reel create nahi hui (" + created.first + "): " + created.second.take(180)
-        val id = JSONObject(created.second).optString("id")
-        if (id.isEmpty()) return "Instagram ne media ID nahi di."
-        var ready = false
-        for (i in 0 until 18) {
-            Thread.sleep(5000)
-            val status = http("GET", "https://graph.facebook.com/" + id + "?fields=status_code&access_token=" + enc(tok), HashMap(), null)
-            if (status.first !in 200..299) continue
-            val state = JSONObject(status.second).optString("status_code")
-            if (state == "FINISHED") { ready = true; break }
-            if (state == "ERROR" || state == "EXPIRED") return "Instagram video process nahi kar saka: " + state
-        }
-        if (!ready) return "Reel abhi process ho rahi hai. Thori dair baad dobara try karo."
-        val published = http("POST", "https://graph.facebook.com/" + user + "/media_publish", FORM,
-            form(mapOf("creation_id" to id, "access_token" to tok)))
-        return if (published.first in 200..299) "Instagram Reel publish ho gayi." else "Reel publish nahi hui (" + published.first + "): " + published.second.take(180)
     }
 
     fun tweet(c: Context, text: String): String {
@@ -947,6 +1231,43 @@ object JvSocial {
         return if (r.first in 200..299) "X पर ट्वीट कर दिया।" else "X ने मना किया (" + r.first + "): " + r.second.take(120)
     }
 
+    fun ytUpload(c: Context, f: File, title: String, desc: String, tags: List<String>): String {
+        val tok = ytToken(c) ?: return "पहले YouTube जोड़ो (Social Manager में)।"
+        val meta = JSONObject()
+            .put("snippet", JSONObject().put("title", title.take(95)).put("description", desc.take(4500))
+                .put("tags", JSONArray(tags)).put("categoryId", "23"))
+            .put("status", JSONObject().put("privacyStatus", "private").put("selfDeclaredMadeForKids", false))
+        val init = URL("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status").openConnection() as HttpURLConnection
+        init.requestMethod = "POST"
+        init.setRequestProperty("Authorization", "Bearer " + tok)
+        init.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+        init.setRequestProperty("X-Upload-Content-Length", f.length().toString())
+        init.setRequestProperty("X-Upload-Content-Type", "video/mp4")
+        init.doOutput = true
+        init.connectTimeout = 20000
+        init.outputStream.use { it.write(meta.toString().toByteArray()) }
+        val code = init.responseCode
+        if (code !in 200..299) {
+            val er = init.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+            return "YouTube ने मना किया (" + code + "): " + er.take(150)
+        }
+        val loc = init.getHeaderField("Location") ?: return "YouTube से अपलोड लिंक नहीं मिला।"
+        val up = URL(loc).openConnection() as HttpURLConnection
+        up.requestMethod = "PUT"
+        up.setRequestProperty("Content-Type", "video/mp4")
+        up.setFixedLengthStreamingMode(f.length())
+        up.doOutput = true
+        up.connectTimeout = 20000
+        up.readTimeout = 300000
+        f.inputStream().use { ins -> up.outputStream.use { os -> ins.copyTo(os, 65536) } }
+        val uc = up.responseCode
+        val body = (if (uc in 200..299) up.inputStream else up.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+        if (uc in 200..299) {
+            return "वीडियो अपलोड हो गया (private). लिंक: https://youtu.be/" + JSONObject(body).optString("id")
+        }
+        return "अपलोड नहीं हुआ (" + uc + "): " + body.take(150)
+    }
+
     fun igStats(c: Context): String {
         val user = g(c, "ig_user")
         val tok = g(c, "ig_token")
@@ -954,7 +1275,7 @@ object JvSocial {
         val r = http("GET", "https://graph.facebook.com/" + user + "?fields=username,followers_count,media_count&access_token=" + enc(tok), HashMap(), null)
         if (r.first !in 200..299) return "इंस्टाग्राम ने मना किया (" + r.first + ")। token चेक करो।"
         val j = JSONObject(r.second)
-        return "इंस्टाग्राम " + j.optString("username") + " पर " + j.optInt("followers_count") + " फॉलोअर्स और " + j.optInt("media_count") + " पोस्ट हैं।"
+        return "बेबी, इंस्टाग्राम " + j.optString("username") + " पर " + j.optInt("followers_count") + " फॉलोअर्स और " + j.optInt("media_count") + " पोस्ट हैं।"
     }
 
     fun post(c: Context, platform: String, text: String, cb: (String) -> Unit) {
@@ -1007,8 +1328,7 @@ object JvSocial {
                             .putString("g_refresh", tj.optString("refresh_token"))
                             .putLong("g_exp", System.currentTimeMillis() + tj.optInt("expires_in", 3600) * 1000L)
                             .apply()
-                        val channelStatus = try { ytSummary(c, true) } catch (_: Exception) { "चैनल का नाम अभी नहीं मिल सका।" }
-                        ui.post { say("YouTube जुड़ गया ✓\n" + channelStatus) }
+                        ui.post { say("YouTube जुड़ गया ✓") }
                         return@Thread
                     }
                     val err = tj.optString("error")
@@ -1041,58 +1361,6 @@ object JvSocial {
         val na = j.optString("access_token")
         p.edit().putString("g_access", na).putLong("g_exp", System.currentTimeMillis() + j.optInt("expires_in", 3600) * 1000L).apply()
         return na
-    }
-
-
-    fun ytUpload(c: Context, videoUri: Uri, title: String, description: String): String {
-        val token = ytToken(c) ?: return "Pehle Social Manager mein YouTube connect karo."
-        val staged = File(c.cacheDir, "yt_upload_" + System.currentTimeMillis() + ".mp4")
-        try {
-            c.contentResolver.openInputStream(videoUri)?.use { input ->
-                staged.outputStream().use { output -> input.copyTo(output, 1024 * 256) }
-            } ?: return "Selected video file open nahi hui."
-            val size = staged.length()
-            if (size <= 0L) return "Video file khali hai ya read nahi hui."
-            val metadata = JSONObject()
-                .put("snippet", JSONObject().put("title", title.take(100)).put("description", description.take(5000)).put("categoryId", "22"))
-                .put("status", JSONObject().put("privacyStatus", "private"))
-            val init = URL("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status").openConnection() as HttpURLConnection
-            init.requestMethod = "POST"
-            init.connectTimeout = 30000
-            init.readTimeout = 30000
-            init.doOutput = true
-            init.setRequestProperty("Authorization", "Bearer " + token)
-            init.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-            init.setRequestProperty("X-Upload-Content-Type", "video/mp4")
-            init.setRequestProperty("X-Upload-Content-Length", size.toString())
-            init.outputStream.use { it.write(metadata.toString().toByteArray(Charsets.UTF_8)) }
-            val code = init.responseCode
-            val uploadUrl = init.getHeaderField("Location")
-            val initBody = (if (code in 200..299) init.inputStream else init.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-            init.disconnect()
-            if (code !in 200..299 || uploadUrl.isNullOrEmpty()) return "YouTube upload session nahi bani ($code): " + initBody.take(180)
-            val put = URL(uploadUrl).openConnection() as HttpURLConnection
-            put.requestMethod = "PUT"
-            put.connectTimeout = 30000
-            put.readTimeout = 180000
-            put.doOutput = true
-            put.setRequestProperty("Content-Type", "video/mp4")
-            put.setFixedLengthStreamingMode(size)
-            staged.inputStream().use { input ->
-                put.outputStream.use { output -> input.copyTo(output, 1024 * 256) }
-            }
-            val resultCode = put.responseCode
-            val resultBody = (if (resultCode in 200..299) put.inputStream else put.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-            put.disconnect()
-            return if (resultCode in 200..299) {
-                val id = JSONObject(resultBody).optString("id")
-                "Video YouTube par PRIVATE upload ho gayi. Video ID: " + id + ". Public karne se pehle YouTube Studio mein check karo."
-            } else "YouTube upload fail ($resultCode): " + resultBody.take(220)
-        } catch (e: Exception) {
-            return "YouTube upload error: " + (e.message ?: "unknown error").take(180)
-        } finally {
-            staged.delete()
-        }
     }
 
     fun ytSummary(c: Context, short: Boolean): String {
@@ -1216,7 +1484,7 @@ object JvWeb {
     fun llm(c: Context, system: String, user: String, maxTok: Int = 300): String {
         val p = c.getSharedPreferences("jv", Context.MODE_PRIVATE)
         val key = p.getString("key", "") ?: ""
-        if (key.length < 20) return "पहले API key डालो।"
+        if (key.length < 20) return "बेबी, पहले API key डालो।"
         val mdl = JvCfg.model
         val msgs = JSONArray()
         msgs.put(JSONObject().put("role", "system").put("content", system))
@@ -1234,7 +1502,7 @@ object JvWeb {
         val code = conn.responseCode
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
         val txt = stream.bufferedReader().use { it.readText() }
-        if (code !in 200..299) return "AI से जवाब नहीं मिला (" + code + ")।"
+        if (code !in 200..299) return "जान, AI से जवाब नहीं मिला (" + code + ")।"
         val r = JSONObject(txt).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "")
         return r.replace("*", "").replace("#", "").replace("`", "").trim()
     }
@@ -1246,14 +1514,14 @@ object JvWeb {
             try {
                 val res = search(q)
                 if (res.isEmpty()) {
-                    ans = "नेट पर कुछ नहीं मिला। थोड़ी देर बाद फिर कोशिश करो।"
+                    ans = "जान, नेट पर कुछ नहीं मिला। थोड़ी देर बाद फिर कोशिश करो।"
                 } else {
                     src = res.joinToString("\n")
                     ans = llm(c, JvCfg.voicePrompt(c) + " नीचे इंटरनेट से मिले नतीजे हैं। सिर्फ़ इन्हीं के आधार पर 2 से 3 छोटे वाक्यों में जवाब दो। अगर नतीजों से जवाब पक्का न निकले तो साफ़ कह दो।",
                         "सवाल: " + q + "\n\nनतीजे:\n" + src.take(5000))
                 }
             } catch (e: Exception) {
-                ans = "नेट में कुछ गड़बड़ है।"
+                ans = "जान, नेट में कुछ गड़बड़ है।"
             }
             val a = ans
             val s2 = src
@@ -1266,10 +1534,10 @@ object JvWeb {
             val r = try {
                 val html = get(url, 300000)
                 val text = clean(html.replace(Regex("(?s)<script.*?</script>"), " ").replace(Regex("(?s)<style.*?</style>"), " "))
-                if (text.length < 40) "यह पेज नहीं खुला।"
+                if (text.length < 40) "जान, यह पेज मुझसे खुला नहीं।"
                 else llm(c, JvCfg.voicePrompt(c) + " नीचे एक वेबपेज का लिखा हुआ है। उसका 3 से 4 छोटे वाक्यों में सार बताओ।", text.take(6000))
             } catch (e: Exception) {
-                "यह वेबसाइट नहीं खुल पाई।"
+                "जान, यह वेबसाइट नहीं खुल पाई।"
             }
             Handler(Looper.getMainLooper()).post { cb(r) }
         }.start()
@@ -1303,12 +1571,12 @@ object JvWeb {
                 var city = toks.take(2).joinToString(" ")
                 if (city.isEmpty()) city = (c.getSharedPreferences("jv", Context.MODE_PRIVATE).getString("city", "") ?: "").trim()
                 if (city.isEmpty()) {
-                    result = "शहर का नाम बताओ, या Profile में अपना शहर डाल दो।"
+                    result = "जान, शहर का नाम बताओ, या Profile में अपना शहर डाल दो।"
                 } else {
                     val g = JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=" + enc(city), 50000))
                     val rs = g.optJSONArray("results")
                     if (rs == null || rs.length() == 0) {
-                        result = "मुझे " + city + " शहर नहीं मिला।"
+                        result = "जान, मुझे " + city + " शहर नहीं मिला।"
                     } else {
                         val o = rs.getJSONObject(0)
                         val f = JSONObject(get("https://api.open-meteo.com/v1/forecast?latitude=" + o.getDouble("latitude") +
@@ -1316,14 +1584,14 @@ object JvWeb {
                             "&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1", 50000))
                         val cur = f.getJSONObject("current")
                         val d = f.getJSONObject("daily")
-                        result = "" + o.optString("name") + " में अभी " + cur.optDouble("temperature_2m") + " डिग्री है, " +
+                        result = "जान, " + o.optString("name") + " में अभी " + cur.optDouble("temperature_2m") + " डिग्री है, " +
                             wdesc(cur.optInt("weather_code")) + "। आज अधिकतम " + d.getJSONArray("temperature_2m_max").optDouble(0) +
                             " और न्यूनतम " + d.getJSONArray("temperature_2m_min").optDouble(0) + " डिग्री रहेगा, बारिश की संभावना " +
                             d.getJSONArray("precipitation_probability_max").optInt(0) + " प्रतिशत है।"
                     }
                 }
             } catch (e: Exception) {
-                result = "मौसम नहीं मिल पाया।"
+                result = "जान, मौसम नहीं मिल पाया।"
             }
             val r = result
             Handler(Looper.getMainLooper()).post { cb(r) }
@@ -1433,7 +1701,7 @@ class VoiceService : Service() {
         val t = Thread { captureLoop() }
         capThread = t
         t.start()
-        main.postDelayed({ speak("हाँ मैं सुन रही हूँ। बस बोल दो, कुछ दबाने की ज़रूरत नहीं।") }, 1500)
+        main.postDelayed({ speak("हाँ जान, मैं सुन रही हूँ। बस बोल दो, कुछ दबाने की ज़रूरत नहीं।") }, 1500)
     }
 
     private fun startAsForeground(): Boolean {
@@ -1617,7 +1885,7 @@ class VoiceService : Service() {
         field("language", "hi")
         field("response_format", "verbose_json")
         field("temperature", "0")
-        field("prompt", "जार्विस, कॉल, यूट्यूब, इंस्टाग्राम, रिमाइंडर")
+        field("prompt", "जार्विस, बेबी, जान, कॉल, यूट्यूब, इंस्टाग्राम, रिमाइंडर")
         os.write(("--" + bd + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.wav\"\r\nContent-Type: audio/wav\r\n\r\n").toByteArray())
         os.write(wavBytes)
         os.write(("\r\n--" + bd + "--\r\n").toByteArray())
@@ -1653,7 +1921,7 @@ class VoiceService : Service() {
     private fun transcribeAndHandle(pcm: ByteArray, my: Int) {
         val key = prefs.getString("key", "") ?: ""
         if (key.length < 20) {
-            main.post { speak("पहले ऐप में API key डालो।") }
+            main.post { speak("बेबी, पहले ऐप में API key डालो।") }
             return
         }
         val w = wav(pcm)
@@ -1685,30 +1953,28 @@ class VoiceService : Service() {
             resume()
             return
         }
-        val callReply = JvActions.callControl(this, low)
-        if (callReply != null) {
-            say("Tum: " + t)
-            JvStore.hist(this, "me", t)
-            speak(callReply)
-            return
-        }
+        val cc = JvActions.callControl(this, low)
         val addressed = wakeRx().containsMatchIn(low)
         val chatting = System.currentTimeMillis() - lastActive < 25000L
         val wakeOnly = prefs.getBoolean("wake_only", false)
-        if (pending == null && wakeOnly && !chatting && !addressed) {
+        if (cc == null && pending == null && wakeOnly && !chatting && !addressed) {
             resume()
             return
         }
         say("Tum: " + t)
         JvStore.hist(this, "me", t)
+        if (cc != null) {
+            speak(cc)
+            return
+        }
         val pp = pending
         if (pp != null) {
             pending = null
             if (JvActions.isYes(low)) {
-                speak("ठीक है, भेज रही हूँ।")
+                speak("ठीक है जान, भेज रही हूँ।")
                 JvSocial.post(this, pp.first, pp.second) { speak(it) }
             } else {
-                speak("ठीक है, रहने देते हैं।")
+                speak("ठीक है जान, रहने देते हैं।")
             }
             return
         }
@@ -1729,7 +1995,7 @@ class VoiceService : Service() {
         val post = JvActions.parsePost(t)
         if (post != null) {
             pending = post
-            speak("" + JvSocial.label(post.first) + " पर यह डालूँ? " + post.second + "। हाँ बोलो तो भेज दूँ।")
+            speak("जान, " + JvSocial.label(post.first) + " पर यह डालूँ? " + post.second + "। हाँ बोलो तो भेज दूँ।")
             return
         }
         if (JvActions.isChannelQuery(low)) {
@@ -1765,7 +2031,7 @@ class VoiceService : Service() {
         history.put(JSONObject().put("role", "user").put("content", t))
         while (history.length() > 12) history.remove(0)
         val snap = JSONArray(history.toString())
-        val mdl = JvCfg.model
+        val mdl = if (prefs.getBoolean("voice_fast", true)) "openai/gpt-oss-20b" else JvCfg.model
         val myTurn = turn
         Thread {
             try {
@@ -1775,7 +2041,7 @@ class VoiceService : Service() {
                 val body = JSONObject()
                     .put("model", mdl)
                     .put("messages", msgs)
-                    .put("max_tokens", 160)
+                    .put("max_tokens", 120)
                     .put("temperature", 0.8)
                 if (mdl.contains("gpt-oss")) body.put("reasoning_effort", "low")
                 val conn = URL("https://api.groq.com/openai/v1/chat/completions").openConnection() as HttpURLConnection
@@ -1793,7 +2059,7 @@ class VoiceService : Service() {
                     var reply = JSONObject(txt).getJSONArray("choices").getJSONObject(0)
                         .getJSONObject("message").optString("content", "").trim()
                     reply = reply.replace("*", "").replace("#", "").replace("_", " ").replace("`", "").trim()
-                    if (reply.isEmpty()) reply = "हम्म, मुझे समझ नहीं आया फिर से बोलो ना।"
+                    if (reply.isEmpty()) reply = "हम्म, मुझे समझ नहीं आया जान, फिर से बोलो ना।"
                     val r = reply
                     main.post {
                         if (myTurn != turn) {
@@ -1810,13 +2076,13 @@ class VoiceService : Service() {
                 } else {
                     main.post {
                         say("Groq error " + code + ": " + txt.take(150))
-                        speak("नेट या key में कुछ गड़बड़ है।")
+                        speak("जान, नेट या key में कुछ गड़बड़ है।")
                     }
                 }
             } catch (e: Exception) {
                 main.post {
                     say("Error: " + e.message)
-                    speak("नेट में कुछ गड़बड़ है।")
+                    speak("जान, नेट में कुछ गड़बड़ है।")
                 }
             }
         }.start()
@@ -1880,18 +2146,108 @@ class VoiceService : Service() {
         return b.array() + pcm
     }
 
-    private fun geminiSpeak(text: String, key: String, e: String) {
-        Thread {
-            val r = JvGem.synth(this, text, e)
-            val f = r.first
-            if (f == null) {
-                gemBadUntil = System.currentTimeMillis() + (if (r.second.contains("429")) 10 else 5) * 60 * 1000L
-                say(r.second)
-                main.post { route(text, e, false) }
-            } else {
-                main.post { playFile(f, text) }
+    private val playQ = ArrayList<File>()
+    private var queueActive = false
+    private var lastQueued = false
+
+    private fun enqueue(f: File, last: Boolean) {
+        playQ.add(f)
+        if (last) lastQueued = true
+        if (!queueActive) playNext()
+    }
+
+    private fun playNext() {
+        if (playQ.isEmpty()) {
+            queueActive = false
+            if (lastQueued) {
+                lastQueued = false
+                finishSpeak()
             }
-        }.start()
+            return
+        }
+        queueActive = true
+        val f = playQ.removeAt(0)
+        try {
+            val mp = MediaPlayer()
+            mp.setDataSource(f.absolutePath)
+            mp.setOnCompletionListener {
+                it.release()
+                f.delete()
+                player = null
+                playNext()
+            }
+            mp.setOnErrorListener { m, _, _ ->
+                m.release()
+                player = null
+                playNext()
+                true
+            }
+            mp.prepare()
+            playing = true
+            mp.start()
+            player = mp
+        } catch (ex: Exception) {
+            playNext()
+        }
+    }
+
+    // lambe jawab ko do hisson mein baant do: pehla hissa jaldi bolna shuru
+    private fun splitChunks(t: String): List<String> {
+        val s = t.trim()
+        if (s.length < 110) return listOf(s)
+        var cut = -1
+        for (i in 15 until Math.min(s.length, 140)) {
+            val ch = s[i]
+            if (ch == '।' || ch == '?' || ch == '!' || ch == '.') {
+                cut = i + 1
+                break
+            }
+        }
+        if (cut < 0 || cut >= s.length - 8) return listOf(s)
+        return listOf(s.substring(0, cut).trim(), s.substring(cut).trim())
+    }
+
+    private fun geminiSpeak(text: String, key: String, e: String) {
+        val parts = splitChunks(text)
+        val n = parts.size
+        val res = arrayOfNulls<File>(n)
+        val done = BooleanArray(n)
+        val errs = arrayOfNulls<String>(n)
+        var next = 0
+        lastQueued = false
+        fun pump() {
+            while (next < n && done[next]) {
+                val f = res[next]
+                val isLast = next == n - 1
+                if (f == null) {
+                    if (next == 0) {
+                        val er = errs[0] ?: "Gemini se awaaz nahi mili"
+                        gemBadUntil = System.currentTimeMillis() + (if (er.contains("429")) 10 else 5) * 60 * 1000L
+                        say(er)
+                        next = n
+                        route(text, e, false)
+                        return
+                    } else if (isLast) {
+                        lastQueued = true
+                        if (!queueActive) finishSpeak()
+                    }
+                } else {
+                    enqueue(f, isLast)
+                }
+                next++
+            }
+        }
+        for (i in 0 until n) {
+            Thread {
+                val r = JvGem.synth(this, parts[i], e, i == 0)
+                main.post {
+                    res[i] = r.first
+                    errs[i] = r.second
+                    done[i] = true
+                    pump()
+                }
+            }.start()
+        }
     }
 
     // Free mode: sirf chhote jawab ElevenLabs se, mahine ki hadd ke andar
@@ -1979,7 +2335,7 @@ class VoiceService : Service() {
                     .put("model", "gpt-4o-mini-tts")
                     .put("voice", prefs.getString("oa_voice", "nova") ?: "nova")
                     .put("input", text)
-                    .put("instructions", "Speak in natural conversational Hindi: warm, clear, friendly, respectful, lightly upbeat, with natural pauses. Never robotic.")
+                    .put("instructions", "Speak in natural conversational Hindi like a loving young wife talking to her husband: warm, soft, affectionate, a little playful, with natural pauses. Never robotic.")
                     .put("response_format", "mp3")
                 val conn = URL("https://api.openai.com/v1/audio/speech").openConnection() as HttpURLConnection
                 conn.requestMethod = "POST"
@@ -2053,8 +2409,8 @@ class VoiceService : Service() {
     private fun announceCall() {
         val n = ringNum
         val who = if (n == null) null else (JvActions.contactName(this, n) ?: n)
-        if (who == null) speak("फोन पर कॉल आ रही है। जवाब देने के लिए स्क्रीन पर खुद बटन दबाओ।")
-        else speak("" + who + " का कॉल आ रहा है। जवाब देने के लिए फोन की स्क्रीन पर खुद बटन दबाओ।")
+        if (who == null) speak("जान, कोई कॉल आ रही है। उठाऊँ या काट दूँ?")
+        else speak("जान, " + who + " का कॉल आ रहा है। उठाऊँ या काट दूँ?")
     }
 
     override fun onDestroy() {
