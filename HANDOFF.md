@@ -43,3 +43,8 @@ User ne MainActivity.kt, VoiceService.kt, HANDOFF.md GitHub par upload kar di ha
 4. Google Ads API (user ka Ads account bana hai, billing abhi baqi): Customer ID + Cloud project + OAuth client chahiye. Developer token 9 Sep 2026 se band, access Cloud project se (Explorer access). Browser wala OAuth banana hoga, device flow mein 'adwords' scope confirm nahi.
 5. Video khud banana (MediaCodec/MediaMuxer) aur YouTube upload; Instagram Reels. Abhi nahi bane.
 Hamesha yaad rakho: Roman Urdu mein jawab, WhatsApp aur gallery ko nahi chhuna, code compile nahi ho sakta (blind), isliye ek hissa ek waqt mein.
+
+## Taaza update
+- Studio mein ab website (HTML + preview + .html save), supplier finder (DuckDuckGo links + inquiry message), coding madad bhi hai (MainActivity.kt: siteCard/supplierCard/codeCard; VoiceService.kt: JvWeb.searchLinks, llm(raw)).
+- Ye sab abhi tak build karke test NAHI hua. User pehle upload karke build/install karega; jo error aaye (e: file:///...) wahi theek karna.
+- Agla kaam: ABHI ADHURA ki list ke number 1 (latency) se shuru.
