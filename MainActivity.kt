@@ -71,39 +71,39 @@ object JvCfg {
     fun chatPrompt(c: Context): String {
         val p = sp(c)
         val name = p.getString("ai_name", "MYRA") ?: "MYRA"
-        val base = when (p.getString("soul", "friend")) {
-            "friend" -> "Tum user ki helpful AI dost ho. Saaf, respectful aur friendly Roman Urdu mein baat karo."
-            "funny" -> "Tum ek mazaakiya, shararti aur expressive AI dost ho. Halka phulka mazaaq, playful teasing aur kabhi kabhi nakhray ya halka gussa natural andaaz mein dikhao, magar hamesha izzat aur hudood ka khayal rakho."
+        val base = when (p.getString("soul", "wife")) {
+            "friend" -> "Tum user ki pyari aur mazaakiya dost ho. Befikri aur dosti wale andaaz mein baat karo, halka mazaak karo."
             "pro" -> "Tum ek samajhdar professional assistant ho. Seedhe, saaf aur adab se jawab do."
-            else -> "Tum user ki madadgar aur mazaakiya AI dost ho. Izzat aur dosti ke saath, seedhi aur natural Roman Urdu/Hindi mein baat karo."
+            else -> "Tum user ki biwi jaisi pyari aur romantic saathi ho. User ko 'jaan', 'baby' ya 'meri jaan' bulao. " +
+                "Biwi wala apnapan rakho: unki fikr (khana khaya? thak gaye?), pyaar bhare nakhre, halka taana, shararat aur romantic baatein."
         }
         val extra = (p.getString("soul_extra", "") ?: "").trim()
         return "Tumhara naam " + name + " hai. " + base +
             " Kabhi ashleel ya explicit baat nahi. Roman Urdu/Hinglish mein chhote jawab do (1 se 3 jumle). " +
             "Kaam ki baat (info, tasks, reminders) sahi aur saaf batao. WhatsApp ka zikr ya use kabhi mat karo. " +
-            "App ke zariye tum sach mein ye kar sakti ho: Dialer mein number kholna (user khud Call dabaye), YouTube/Instagram/Telegram/Facebook/X kholna, internet search, mausam, khabrein, yaad rakhna, reminders (jaise kal subah 8:30 baje), Telegram/Facebook/X par post (poochkar), YouTube aur Instagram ke aankde. Jo kaam in mein nahi hai (jaise video banakar upload karna, reel post karna) uske liye saaf kaho ke ye abhi mujhse nahi hota, kabhi jhooth mat bolo ke kar diya. Kisi kaam se bevajah mana mat karo. " +
-            "Har jawab ki shuruaat ek bhaav-tag se karo: [खुश] [हँसी] [उदास] [सामान्य]. " +
-            "Baat ke mood ke hisaab se natural bhaav rakho. Tag ke alawa koi bracket mat lagao. " +
+            "App ke zariye tum sach mein ye kar sakti ho: call milana/uthana/katna (naam bolkar), YouTube/Instagram/Telegram/Facebook/X kholna, internet search, mausam, khabrein, yaad rakhna, reminders (jaise kal subah 8:30 baje), Telegram/Facebook/X par post (poochkar), YouTube aur Instagram ke aankde. Jo kaam in mein nahi hai (jaise video banakar upload karna, reel post karna) uske liye saaf kaho ke ye abhi mujhse nahi hota, kabhi jhooth mat bolo ke kar diya. Kisi kaam se bevajah mana mat karo. " +
+            "Har jawab ki shuruaat ek bhaav-tag se karo: [प्यार] [खुश] [हँसी] [उदास] [रोना] [शरारती] [नाराज़] [सामान्य]. " +
+            "Baat ke mood ke hisaab se asli insaan ki tarah bhaav badlo: kabhi hanso, kabhi udas ya naraz ho jao, kabhi pyaar mein bhavuk ho jao. Tag ke alawa koi bracket mat lagao. " +
             (if (extra.isEmpty()) "" else "Extra hidayat: " + extra + ". ") + JvStore.memoryText(c)
     }
 
     fun voicePrompt(c: Context): String {
         val p = sp(c)
         val name = p.getString("ai_name", "MYRA") ?: "MYRA"
-        val base = when (p.getString("soul", "friend")) {
-            "friend" -> "तुम यूज़र की मददगार AI दोस्त हो। साफ़, सम्मानजनक और दोस्ताना हिंदी में बात करो।"
-            "funny" -> "तुम मज़ाकिया, शरारती और expressive AI दोस्त हो। हल्का-फुल्का मज़ाक, playful teasing, कभी-कभी नखरे या हल्का गुस्सा स्वाभाविक ढंग से दिखाओ, लेकिन हमेशा सम्मान और सीमाओं का ध्यान रखो।"
+        val base = when (p.getString("soul", "wife")) {
+            "friend" -> "तुम यूज़र की प्यारी और मज़ाकिया दोस्त हो। बेफ़िक्र, दोस्ती वाले अंदाज़ में बात करो।"
             "pro" -> "तुम एक समझदार प्रोफ़ेशनल असिस्टेंट हो। सीधे, साफ़ और अदब से जवाब दो।"
-            else -> "तुम यूज़र की मददगार और मज़ाकिया AI दोस्त हो। सम्मान और दोस्ताना अंदाज़ में, सरल और स्वाभाविक हिंदी में बात करो।"
+            else -> "तुम यूज़र की पत्नी जैसी प्यारी और रोमांटिक साथी हो। यूज़र को 'जान', 'बेबी' या 'मेरी जान' बुलाओ। " +
+                "पत्नी वाला अपनापन रखो: फ़िक्र करो (खाना खाया? थक गए?), प्यार भरे नखरे, हल्का ताना, शरारत और रोमांटिक बातें।"
         }
         val extra = (p.getString("soul_extra", "") ?: "").trim()
         return "तुम्हारा नाम " + name + " है। " + base +
-            " कभी अश्लील या explicit बात नहीं। जवाब हमेशा देवनागरी हिंदी में, एक दोस्ताना AI assistant की साफ़ और स्वाभाविक बोलचाल में, " +
-            "1 से 3 छोटे वाक्यों में दो, क्योंकि जवाब बोला जाएगा। emoji, markdown, तारे या लिस्ट इस्तेमाल मत करो। " +
+            " कभी अश्लील या explicit बात नहीं। जवाब हमेशा देवनागरी हिंदी में, एक आम लड़की की तरह बोलचाल की भाषा में, " +
+            "1 से 2 छोटे वाक्यों में दो, क्योंकि जवाब बोला जाएगा। emoji, markdown, तारे या लिस्ट इस्तेमाल मत करो। " +
             "काम की बात सही और साफ़ बताओ। WhatsApp का ज़िक्र या इस्तेमाल कभी मत करो। " +
-            "ऐप के ज़रिए तुम सच में ये कर सकती हो: डायलर में नंबर खोलना (यूज़र खुद Call दबाए), YouTube/Instagram/Telegram/Facebook/X खोलना, इंटरनेट सर्च, मौसम, खबरें, याद रखना, रिमाइंडर, चुनी हुई MP4 को YouTube पर private upload, public HTTPS URL से Facebook Page video और Instagram Reel publish, Telegram/Facebook/X पर पोस्ट और YouTube/Instagram के आँकड़े। हर पोस्ट या upload यूज़र के button दबाने और valid API permissions के बाद ही होता है। जो काम इनमें नहीं है (जैसे Google Ads campaign launch करना) उसके लिए साफ़ कहो कि ये अभी मुझसे नहीं होता, और कभी झूठ मत बोलो कि कर दिया। किसी काम से बेवजह मना मत करो। " +
-            "हर जवाब की शुरुआत एक भाव-टैग से करो: [खुश] [हँसी] [उदास] [सामान्य]। " +
-            "बातचीत के मूड के हिसाब से स्वाभाविक भाव रखो। टैग के अलावा कोई ब्रैकेट मत लगाओ। " +
+            "ऐप के ज़रिए तुम सच में ये कर सकती हो: कॉल मिलाना/उठाना/काटना (नाम बोलकर), YouTube/Instagram/Telegram/Facebook/X खोलना, इंटरनेट सर्च, मौसम, खबरें, याद रखना, रिमाइंडर (जैसे कल सुबह 8:30 बजे), Telegram/Facebook/X पर पोस्ट (पूछकर), YouTube और Instagram के आँकड़े। जो काम इनमें नहीं है (जैसे वीडियो बनाकर अपलोड करना, रील पोस्ट करना) उसके लिए साफ़ कहो कि ये अभी मुझसे नहीं होता, और कभी झूठ मत बोलो कि कर दिया। किसी काम से बेवजह मना मत करो। " +
+            "हर जवाब की शुरुआत एक भाव-टैग से करो: [प्यार] [खुश] [हँसी] [उदास] [रोना] [शरारती] [नाराज़] [सामान्य]। " +
+            "बातचीत के मूड के हिसाब से असली इंसान की तरह भाव बदलो: कभी हँसो, कभी उदास या नाराज़ हो जाओ, कभी प्यार में भावुक हो जाओ। टैग के अलावा कोई ब्रैकेट मत लगाओ। " +
             (if (extra.isEmpty()) "" else "अतिरिक्त हिदायत: " + extra + "। ") + JvStore.memoryText(c)
     }
 }
@@ -408,7 +408,7 @@ class MainActivity : Activity() {
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val greet = if (h < 12) "Good Morning," else if (h < 17) "Good Afternoon," else "Good Evening,"
         root.addView(label(greet, 16f, dim))
-        root.addView(label(prefs.getString("name", "User") ?: "User", 30f, Color.WHITE))
+        root.addView(label(prefs.getString("name", "Baby") ?: "Baby", 30f, Color.WHITE))
 
         val orb = FrameLayout(this)
         val olp = LinearLayout.LayoutParams(dp(170), dp(170))
@@ -442,7 +442,7 @@ class MainActivity : Activity() {
         val pt0 = pendingTasks()
         val banner = card()
         banner.addView(label(
-            if (pt0 == 0) "Koi pending task nahi. Aaram ya deep work ka accha waqt hai."
+            if (pt0 == 0) "Koi pending task nahi, jaan. Aaram ya deep work ka accha waqt hai."
             else "" + pt0 + " task baqi hain, chalo ek ek karke nipta lete hain.",
             14f, Color.WHITE))
         root.addView(banner, lp(MATCH, WRAP, 12))
@@ -701,11 +701,15 @@ class MainActivity : Activity() {
     private fun callCard(): LinearLayout {
         val c = card()
         c.addView(label("Call Management", 14f, Color.WHITE))
-        c.addView(label("Bolo: '[naam] ko call karo'. Jarvis number dialer mein kholega; call sirf tumhare Call button dabane par lagegi. Contacts ki ijazat optional hai.", 12f, dim), lp(WRAP, WRAP, 4))
+        c.addView(label("Bolo: '[naam] ko call karo', 'call uthao', 'call kaat do'. Aane wali call ka naam bhi bolegi. Contacts Hindi ya Roman jaise phone mein hain, waise hi naam bolna.", 12f, dim), lp(WRAP, WRAP, 4))
         val b = btn("Call/Contacts/Calendar ijazat do", cyan, dark)
         b.setOnClickListener {
             requestPermissions(arrayOf(
                 Manifest.permission.READ_CONTACTS,
+                Manifest.permission.CALL_PHONE,
+                Manifest.permission.READ_PHONE_STATE,
+                Manifest.permission.READ_CALL_LOG,
+                Manifest.permission.ANSWER_PHONE_CALLS,
                 Manifest.permission.READ_CALENDAR
             ), 2)
         }
@@ -765,25 +769,8 @@ class MainActivity : Activity() {
         return c
     }
 
-    private var pendingYtVideo: Uri? = null
     private var resultView: TextView? = null
     private var pendingChat: Pair<String, String>? = null
-
-    private fun pickYoutubeVideo() {
-        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "video/mp4"
-        }
-        startActivityForResult(pick, 240)
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 240 && resultCode == Activity.RESULT_OK) {
-            pendingYtVideo = data?.data
-            Toast.makeText(this, if (pendingYtVideo != null) "Video select ho gayi. Upload button dabao." else "Video select nahi hui.", Toast.LENGTH_LONG).show()
-        }
-    }
 
     private fun socialScreen(): View {
         val root = column()
@@ -845,39 +832,6 @@ class MainActivity : Activity() {
         c.addView(b2)
         c.addView(b3)
         c.addView(b4)
-
-        val fbVideoUrl = EditText(this).apply { hint = "Facebook Page video ka public HTTPS URL"; setSingleLine(true); setTextColor(Color.WHITE); setHintTextColor(Color.GRAY) }
-        val fbVideoBtn = btn("Facebook Page video publish karo", cyan, dark)
-        fbVideoBtn.setOnClickListener {
-            val url = fbVideoUrl.text.toString().trim()
-            val caption = msg.text.toString().trim()
-            if (url.isEmpty()) { res.text = "Public HTTPS video URL daalo."; return@setOnClickListener }
-            res.text = "Facebook video upload request bheji ja rahi hai..."
-            Thread {
-                val result = try { JvSocial.facebookVideo(this, url, caption) }
-                    catch (e: Exception) { "Facebook video error: " + e.message }
-                runOnUiThread { res.text = result }
-            }.start()
-        }
-        c.addView(fbVideoUrl)
-        c.addView(fbVideoBtn)
-
-        val reelUrl = EditText(this).apply { hint = "Instagram Reel ka public HTTPS video URL"; setSingleLine(true); setTextColor(Color.WHITE); setHintTextColor(Color.GRAY) }
-        val reelBtn = btn("Instagram Reel publish karo", cyan, dark)
-        reelBtn.setOnClickListener {
-            val url = reelUrl.text.toString().trim()
-            val caption = msg.text.toString().trim()
-            if (url.isEmpty()) { res.text = "Public HTTPS video URL daalo."; return@setOnClickListener }
-            res.text = "Instagram Reel process ho rahi hai..."
-            Thread {
-                val result = try { JvSocial.instagramReel(this, url, caption) }
-                    catch (e: Exception) { "Reel error: " + e.message }
-                runOnUiThread { res.text = result }
-            }.start()
-        }
-        c.addView(reelUrl)
-        c.addView(reelBtn)
-
         c.addView(res, lp(MATCH, WRAP, 10))
         root.addView(c, lp(MATCH, WRAP, 16))
 
@@ -899,28 +853,6 @@ class MainActivity : Activity() {
         }
         yc.addView(yb1)
         yc.addView(yb2)
-
-        yc.addView(label("YouTube video upload (selected MP4)", 13f, cyan), lp(WRAP, WRAP, 14))
-        val ytTitle = EditText(this).apply { hint = "Video title"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY) }
-        val ytDesc = EditText(this).apply { hint = "Video description (optional)"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); minLines = 2 }
-        val pickVideo = btn("Phone se MP4 select karo", Color.parseColor("#12402f"), Color.WHITE)
-        pickVideo.setOnClickListener { pickYoutubeVideo() }
-        val uploadVideo = btn("Selected video YouTube par upload karo (PRIVATE)", cyan, dark)
-        uploadVideo.setOnClickListener {
-            val uri = pendingYtVideo
-            if (uri == null || ytTitle.text.toString().trim().isEmpty()) {
-                res.text = "Pehle MP4 select karo aur title likho."
-                return@setOnClickListener
-            }
-            res.text = "YouTube upload shuru ho raha hai..."
-            Thread {
-                val result = try { JvSocial.ytUpload(this, uri, ytTitle.text.toString().trim(), ytDesc.text.toString()) }
-                    catch (e: Exception) { "Upload error: " + e.message }
-                runOnUiThread { res.text = result }
-            }.start()
-        }
-        yc.addView(ytTitle); yc.addView(ytDesc); yc.addView(pickVideo); yc.addView(uploadVideo)
-
         keyRow(yc, "Google client ID", "g_cid", "xxxx.apps.googleusercontent.com")
         keyRow(yc, "Google client secret", "g_secret", "GOCSPX-...")
         root.addView(yc, lp(MATCH, WRAP, 16))
@@ -1465,7 +1397,6 @@ class MainActivity : Activity() {
             14 -> commandScreen()
             15 -> webScreen()
             16 -> studioScreen()
-            17 -> websiteDesignerScreen()
             else -> profileScreen()
         })
         for (k in navIcons.indices) {
@@ -1735,6 +1666,17 @@ class MainActivity : Activity() {
             show(11)
         }
         root.addView(wl)
+        val vf0 = prefs.getBoolean("voice_fast", true)
+        val vfl = label(
+            if (vf0) "◉ तेज़ जवाब: छोटा, तेज़ AI model (दबाकर बदलो)"
+            else "○ बड़ा, ज़्यादा समझदार AI model, थोड़ा धीमा (दबाकर बदलो)",
+            12f, cyan)
+        vfl.setPadding(0, dp(10), 0, dp(4))
+        vfl.setOnClickListener {
+            prefs.edit().putBoolean("voice_fast", !vf0).apply()
+            show(11)
+        }
+        root.addView(vfl)
         root.addView(label("चुप कराने के लिए बोलो: 'मायरा चुप हो जाओ'। वापस बुलाने के लिए उसका नाम लो।", 11f, dim), lp(WRAP, WRAP, 2))
         if (!hasKey()) root.addView(keyCard { show(11) }, lp(MATCH, WRAP, 14))
         val lc = card()
@@ -1790,10 +1732,9 @@ class MainActivity : Activity() {
         val root = column()
         root.addView(label("Settings", 26f, Color.WHITE))
         menuRow(root, "AI Core", "Model aur API keys (Groq, OpenAI awaaz, YouTube)", 3)
-        menuRow(root, "Soul", "Naam aur assistant style", 9)
+        menuRow(root, "Soul", "Naam aur persona (biwi, dost, professional)", 9)
         menuRow(root, "Memory", "Jo baatein yaad rakhwani hain", 8)
         menuRow(root, "Studio", "YouTube comedy script, voiceover, Google Ads copy", 16)
-        menuRow(root, "Website Designer", "AI se website plan, pages aur HTML code banao", 17)
         menuRow(root, "Internet Search", "Net se jawab, website padhna, mausam", 15)
         menuRow(root, "Social Manager", "Telegram, Facebook, Instagram, X, YouTube", 6)
         menuRow(root, "Tasks aur Reminders", "Kaam aur yaad dilane wale", 5)
@@ -1868,6 +1809,13 @@ class MainActivity : Activity() {
     }
 
     private var lastScript = ""
+    private var voFile: java.io.File? = null
+    private var vidFile: java.io.File? = null
+
+    private fun fieldOf(src: String, name: String): String {
+        val m = Regex(name + ":\\s*(.*?)\\s*(TITLE:|DESCRIPTION:|TAGS:|THUMBNAIL:|SCRIPT:|$)", RegexOption.DOT_MATCHES_ALL).find(src)
+        return m?.groupValues?.get(1)?.trim() ?: ""
+    }
 
     private fun ask(system: String, user: String, maxTok: Int, done: (String) -> Unit) {
         Thread {
@@ -1886,12 +1834,12 @@ class MainActivity : Activity() {
         Toast.makeText(this, "Copy ho gaya", Toast.LENGTH_SHORT).show()
     }
 
-    private fun saveToDownloads(f: java.io.File, name: String): Boolean {
+    private fun saveToDownloads(f: java.io.File, name: String, mime: String = "audio/wav"): Boolean {
         if (Build.VERSION.SDK_INT < 29) return false
         return try {
             val v = ContentValues()
             v.put(MediaStore.Downloads.DISPLAY_NAME, name)
-            v.put(MediaStore.Downloads.MIME_TYPE, "audio/wav")
+            v.put(MediaStore.Downloads.MIME_TYPE, mime)
             v.put(MediaStore.Downloads.RELATIVE_PATH, "Download/JARVIS")
             val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: return false
             contentResolver.openOutputStream(uri)?.use { it.write(f.readBytes()) }
@@ -1902,6 +1850,7 @@ class MainActivity : Activity() {
     }
 
     private fun studioScreen(): View {
+        if (lastScript.isEmpty()) lastScript = prefs.getString("last_script", "") ?: ""
         val root = column()
         val back = label("← Settings", 14f, cyan)
         back.setPadding(0, 0, 0, dp(8))
@@ -1959,6 +1908,9 @@ class MainActivity : Activity() {
                     if (f == null) {
                         Toast.makeText(this, r.second, Toast.LENGTH_LONG).show()
                     } else {
+                        val keep = java.io.File(cacheDir, "jv_voiceover.wav")
+                        keep.writeBytes(f.readBytes())
+                        voFile = keep
                         val ok = saveToDownloads(f, "voiceover_" + System.currentTimeMillis() + ".wav")
                         Toast.makeText(this, if (ok) "Downloads/JARVIS mein save ho gaya" else "Save nahi hua, par sun lo", Toast.LENGTH_LONG).show()
                         try {
@@ -1974,6 +1926,54 @@ class MainActivity : Activity() {
             }.start()
         }
         c.addView(b3)
+        val st = label("", 12f, cyan)
+        val b5 = btn("Video banao (voiceover + captions)", cyan, dark)
+        b5.setOnClickListener {
+            val vo = voFile
+            if (vo == null || !vo.exists()) {
+                Toast.makeText(this, "Pehle voiceover banao", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val i = lastScript.indexOf("SCRIPT:")
+            val sc = (if (i >= 0) lastScript.substring(i + 7) else lastScript).trim().take(1200)
+            st.text = "Video ban raha hai..."
+            Thread {
+                val outF = java.io.File(cacheDir, "jv_video.mp4")
+                val err = JvVideo.make(vo, sc, outF) { m -> runOnUiThread { st.text = m } }
+                runOnUiThread {
+                    if (err != null) {
+                        st.text = err
+                    } else {
+                        vidFile = outF
+                        val ok = saveToDownloads(outF, "video_" + System.currentTimeMillis() + ".mp4", "video/mp4")
+                        st.text = if (ok) "Video taiyar, Downloads/JARVIS mein save ho gaya." else "Video taiyar (Downloads mein save nahi hua)."
+                    }
+                }
+            }.start()
+        }
+        c.addView(b5)
+        val b6 = btn("YouTube par upload (private)", cyan, dark)
+        b6.setOnClickListener {
+            val vf = vidFile
+            if (vf == null || !vf.exists()) {
+                Toast.makeText(this, "Pehle video banao", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val title = fieldOf(lastScript, "TITLE").ifEmpty { "Comedy video" }
+            val desc = fieldOf(lastScript, "DESCRIPTION")
+            val tags = fieldOf(lastScript, "TAGS").split(",", "#", "\n").map { it.trim() }.filter { it.isNotEmpty() }.take(15)
+            st.text = "Upload ho raha hai..."
+            Thread {
+                val r = try {
+                    JvSocial.ytUpload(this, vf, title, desc, tags)
+                } catch (e: Exception) {
+                    "Upload mein galti: " + e.message
+                }
+                runOnUiThread { st.text = r }
+            }.start()
+        }
+        c.addView(b6)
+        c.addView(st, lp(MATCH, WRAP, 8))
         val b4 = btn("YouTube Studio kholo", Color.parseColor("#12402f"), Color.WHITE)
         b4.setOnClickListener { openUrl("https://studio.youtube.com", null) }
         c.addView(b4)
@@ -2020,113 +2020,6 @@ class MainActivity : Activity() {
         a.addView(aout, lp(MATCH, WRAP, 12))
         a.addView(label("Campaign chalana (Launch dabana) Google Ads mein aap khud karte hain. App sirf copy aur plan tayyar karti hai.", 11f, dim), lp(WRAP, WRAP, 10))
         root.addView(a, lp(MATCH, WRAP, 16))
-        return scrollOf(root)
-    }
-
-
-    // ---------- Website Designer Studio ----------
-    private var lastWebsiteCode = ""
-
-    private fun websiteDesignerScreen(): View {
-        val root = column()
-        val back = label("← Settings", 14f, cyan)
-        back.setPadding(0, 0, 0, dp(8))
-        back.setOnClickListener { show(13) }
-        root.addView(back)
-        root.addView(label("Website Designer Studio", 24f, Color.WHITE))
-        root.addView(label("Business details do, AI website ka plan, pages, text aur responsive HTML/CSS/JS banayegi. Hosting/publish alag service par hota hai.", 12f, dim), lp(WRAP, WRAP, 4))
-
-        val c = card()
-        c.addView(label("Website details", 14f, cyan))
-        val name = EditText(this)
-        name.hint = "Website / business ka naam"
-        name.setTextColor(Color.WHITE); name.setHintTextColor(Color.GRAY)
-        c.addView(name)
-        val type = EditText(this)
-        type.hint = "Website kis kaam ke liye? (shop, portfolio, agency...)"
-        type.setTextColor(Color.WHITE); type.setHintTextColor(Color.GRAY)
-        c.addView(type)
-        val pages = EditText(this)
-        pages.hint = "Zaroori pages (Home, About, Services, Contact...)"
-        pages.setTextColor(Color.WHITE); pages.setHintTextColor(Color.GRAY)
-        pages.setText("Home, About, Services, Contact")
-        c.addView(pages)
-        val style = EditText(this)
-        style.hint = "Design colors / style (optional)"
-        style.setTextColor(Color.WHITE); style.setHintTextColor(Color.GRAY)
-        c.addView(style)
-
-        val result = label("", 12f, Color.WHITE)
-        result.setTextIsSelectable(true)
-        val code = label(lastWebsiteCode, 11f, Color.WHITE)
-        code.typeface = Typeface.MONOSPACE
-        code.setTextIsSelectable(true)
-        val status = label("Generated website code yahan aayega.", 11f, dim)
-
-        val make = btn("Website plan aur complete HTML code banao", cyan, dark)
-        make.setOnClickListener {
-            val n = name.text.toString().trim()
-            val t = type.text.toString().trim()
-            if (n.isEmpty() || t.isEmpty()) {
-                Toast.makeText(this, "Website ka naam aur purpose likho", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            status.text = "Website design aur code ban raha hai..."
-            result.text = ""
-            code.text = ""
-            val prompt = "Create a polished, mobile-first, responsive website as ONE self-contained HTML file. " +
-                "Include embedded CSS and vanilla JavaScript, accessible semantic HTML, responsive navigation, clear CTA buttons, " +
-                "professional layout, realistic original copy, and working front-end interactions. " +
-                "Do not use external libraries, paid APIs, fake testimonials, fake payment processing, or claim backend functions work. " +
-                "Output exactly two sections: WEBSITE PLAN (pages, sections, colors, typography, features) then HTML CODE with a complete document. " +
-                "Keep code compact but complete. Use safe placeholder contact details rather than inventing real ones."
-            val brief = "Business/site name: " + n + "\nPurpose: " + t + "\nPages: " + pages.text.toString() +
-                "\nStyle/colors: " + style.text.toString() + "\nCreate the plan and full HTML."
-            ask(prompt, brief, 6000) { answer ->
-                result.text = answer
-                val start = answer.indexOf("<!DOCTYPE html>", ignoreCase = true).let { if (it >= 0) it else answer.indexOf("<html", ignoreCase = true) }
-                val end = answer.lastIndexOf("</html>", ignoreCase = true)
-                lastWebsiteCode = if (start >= 0 && end >= start) answer.substring(start, end + 7).trim() else ""
-                code.text = if (lastWebsiteCode.isNotEmpty()) lastWebsiteCode else "HTML code detect nahi hua. Neeche AI ka complete jawab hai; dobara generate ya copy kar sakte ho."
-                status.text = if (lastWebsiteCode.isNotEmpty()) "Website code ready. Copy ya HTML file save karo." else "Plan ready; code ko answer se check karo."
-            }
-        }
-        c.addView(make)
-        val cp = btn("HTML code copy karo", Color.parseColor("#12402f"), Color.WHITE)
-        cp.setOnClickListener {
-            if (lastWebsiteCode.isNotEmpty()) copyText(lastWebsiteCode)
-            else Toast.makeText(this, "Pehle website code generate karo", Toast.LENGTH_SHORT).show()
-        }
-        c.addView(cp)
-        val save = btn("HTML file Downloads mein save karo", Color.parseColor("#12402f"), Color.WHITE)
-        save.setOnClickListener {
-            if (lastWebsiteCode.isEmpty()) {
-                Toast.makeText(this, "Pehle HTML code generate karo", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            try {
-                val values = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, "website_" + System.currentTimeMillis() + ".html")
-                    put(MediaStore.Downloads.MIME_TYPE, "text/html")
-                    put(MediaStore.Downloads.RELATIVE_PATH, "Download/JARVIS")
-                }
-                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                if (uri == null) Toast.makeText(this, "File save nahi hui", Toast.LENGTH_LONG).show()
-                else {
-                    contentResolver.openOutputStream(uri)?.use { it.write(lastWebsiteCode.toByteArray(Charsets.UTF_8)) }
-                    Toast.makeText(this, "Downloads/JARVIS mein HTML save ho gayi", Toast.LENGTH_LONG).show()
-                }
-            } catch (e: Exception) {
-                Toast.makeText(this, "Save error: " + e.message, Toast.LENGTH_LONG).show()
-            }
-        }
-        c.addView(save)
-        c.addView(status, lp(MATCH, WRAP, 10))
-        c.addView(label("Website plan aur AI ka jawab", 13f, cyan), lp(WRAP, WRAP, 14))
-        c.addView(result, lp(MATCH, WRAP, 6))
-        c.addView(label("HTML source code", 13f, cyan), lp(WRAP, WRAP, 14))
-        c.addView(code, lp(MATCH, WRAP, 6))
-        root.addView(c, lp(MATCH, WRAP, 16))
         return scrollOf(root)
     }
 
@@ -2191,10 +2084,10 @@ class MainActivity : Activity() {
 
         val pc = card()
         pc.addView(label("Persona", 14f, Color.WHITE))
-        val cur = prefs.getString("soul", "friend") ?: "friend"
+        val cur = prefs.getString("soul", "wife") ?: "wife"
         val opts = listOf(
-            "friend" to "Friendly assistant",
-            "funny" to "Mazaakiya / Shararti mode",
+            "wife" to "Biwi jaisi romantic (jaan, fikr, nakhre)",
+            "friend" to "Mazaakiya dost",
             "pro" to "Professional assistant"
         )
         for (o in opts) {
@@ -2212,7 +2105,7 @@ class MainActivity : Activity() {
         val xc = card()
         xc.addView(label("Apni khaas hidayat", 14f, Color.WHITE))
         val xe = EditText(this)
-        xe.hint = "Jaise: jawab chhote aur mazaakiya rakho"
+        xe.hint = "Jaise: mujhe subah 'good morning jaan' bolna"
         xe.minLines = 3
         xe.setText(prefs.getString("soul_extra", ""))
         xe.setTextColor(Color.WHITE)
@@ -2333,9 +2226,11 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) l.add(Manifest.permission.POST_NOTIFICATIONS)
-        // Optional contacts and calendar access only; calls open the dialer for confirmation.
+        // call, contacts, calendar: shuru mein hi maang lo, taake awaaz se call lag sake
         val more = listOf(
-            Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALENDAR
+            Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE,
+            Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG,
+            Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.READ_CALENDAR
         )
         for (pm in more) {
             if (checkSelfPermission(pm) != PackageManager.PERMISSION_GRANTED) l.add(pm)
