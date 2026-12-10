@@ -32,3 +32,14 @@
 ## Naya (Studio)
 - Settings -> Studio: comedy script/title/tags (Groq), voiceover (Gemini TTS, Downloads/JARVIS mein save), Google Ads copy (headlines/keywords/budget). Upload aur campaign launch user khud karta hai.
 - Google Ads API direct: developer token 9 Sep 2026 ko band; ab access Cloud project par (Explorer access). OAuth 'adwords' ke liye browser wala login chahiye (device flow mein confirm nahi). Abhi nahi bana.
+
+## ABHI ADHURA (naye chat mein yahin se shuru karo)
+User ne MainActivity.kt, VoiceService.kt, HANDOFF.md GitHub par upload kar di hain. Agla kaam, is tarteeb se:
+1. LATENCY (sab se zaroori, user bahut shikayat kar raha hai, jawab 5-10 sec mein aata hai):
+   - Gemini TTS ko jumlon mein todna: pehla jumla bante hi bajna shuru, baqi peeche banta rahe (VoiceService.geminiSpeak, JvGem.synth mein fname + useTag param, playQ/enqueue/playNext).
+   - Voice ke liye tez model (voice_fast = gpt-oss-20b) Voice tab mein toggle ke saath.
+2. LLM TOOL ROUTER: askLLM mein Groq "tools" ke zariye ek function do_task(command). Model command ko saaf Hindi mein likhe, phir JvActions.handle / asyncHandle / parsePost se chalao. Isse "jo bolun wo kare" behtar ho.
+3. Awaaz aur natural: voicePrompt mein bolchal wali Hindi + 'arre', 'hmm' jaise chhote shabd; JvEmo.gemStyle(normal) ko "real young Indian woman on a phone call, relaxed pace, small pauses" karo.
+4. Google Ads API (user ka Ads account bana hai, billing abhi baqi): Customer ID + Cloud project + OAuth client chahiye. Developer token 9 Sep 2026 se band, access Cloud project se (Explorer access). Browser wala OAuth banana hoga, device flow mein 'adwords' scope confirm nahi.
+5. Video khud banana (MediaCodec/MediaMuxer) aur YouTube upload; Instagram Reels. Abhi nahi bane.
+Hamesha yaad rakho: Roman Urdu mein jawab, WhatsApp aur gallery ko nahi chhuna, code compile nahi ho sakta (blind), isliye ek hissa ek waqt mein.
